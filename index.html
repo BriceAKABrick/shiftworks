@@ -22,6 +22,10 @@ body{background:#0d1019}header{background:#121623;padding-block:14px}#cash,#leve
 #scene:has(#iso){background:radial-gradient(ellipse,#39475e,#111725 72%)}#scene #iso{margin:auto;width:100%;max-height:65vh}#iso .hot{cursor:pointer}#iso .hot:hover{filter:brightness(1.22)}.sub{margin-bottom:16px;padding:4px;border-radius:12px;background:#191f2d;gap:2px}.sub button{background:none;flex:1;font-size:14px;color:#acbad1;padding:10px 4px}.sub button.chosen{background:#343d53;color:#ffca79}.card button .row+.row{margin-top:6px}#scene:has(#iso)+nav{position:sticky;top:0;z-index:2}#iso text{user-select:none}
 @media(max-width:600px){.sub button{font-size:13px}#scene #iso{width:102%;margin-left:-1%}#iso .hot{stroke-width:1}#iso .hot text{font-size:21px}}
 #assist{background:#1d2536;color:white;border:1px solid #56607a;width:min(90vw,400px);border-radius:18px;padding:22px}#assist::backdrop{background:#090e1ac9}#assist button{margin:6px 6px 0 0}#pointer{position:absolute;top:-4px;height:36px;width:5px;background:white;box-shadow:0 0 7px #000}#iso .hot:hover>polygon,#iso .hot:focus>polygon{stroke:#ffcc79;stroke-width:3;fill:#ffffff0a}#iso .hot:focus{outline:none}#iso{touch-action:manipulation}
+.filters{margin:12px 0;justify-content:flex-start;gap:6px}.filters button{font-size:13px;padding:10px 12px}.decorGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px}
+#scene #room{touch-action:none;cursor:grab;background:radial-gradient(ellipse,#354562,#141925);margin:auto;width:100%;max-height:48vh}#room:active{cursor:grabbing}#room *{user-select:none}#scene:has(#room)+nav{display:none}#room [data-item]:hover{filter:brightness(1.15)}
+.lens{display:flex;position:absolute;left:8px;top:6px;z-index:1;gap:3px}.lens button{font-size:12px;padding:8px;background:#131a2dee;color:#afbad0}.lens .chosen{color:#ffbf61;box-shadow:inset 0 0 0 1px #ffbf61}#scene{position:relative}
+@media(max-width:650px){.lens{position:static;padding:5px 10px 0;justify-content:center}.lens button{padding:7px 15px}}
 </style>
 <header><strong><i>///</i> SHIFTWORKS</strong><div id=level></div><b id=cash class=gold></b></header><div id=scene></div><nav></nav><main></main><footer><span id=status>Solo • Saved on this device</span><button onclick="backup()">Export save</button><button onclick="fileInput.click()">Load save</button><input type=file hidden id=fileInput accept=".json"></footer><div id=notice role=status></div>
 <dialog id=assist></dialog><script>let assisting=null
@@ -55,24 +59,80 @@ function stopAssist(){
 
 const $=s=>document.querySelector(s),repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),money=n=>'$'+n.toLocaleString('en-US')
 const cars=[['Apex S2',155,0,'#f55a31',0],['Metro RS',186,1900,'#56cdc2',1],['Rook V8',235,3500,'#ecd066',2],['Summit XR',270,5500,'#7d91ea',3],['Vela GT',315,7900,'#f1efde',4],['Strata R',400,12500,'#d53e68',5]]
+const shapes=['Coupe','Hatch','Muscle','SUV','GT','Sport','Pickup','Wagon','Van','Roadster','Rally','Sedan','Pickup','Off-road','Muscle','Wagon','Supercar','Prototype']
+cars.push(
+ ['Cedar 150',210,2600,'#309ea6'],['Alpine Estate',218,3100,'#9176d9'],
+ ['Parcel Club',168,1350,'#f5ae41'],['Solstice',242,4050,'#48b7ed'],
+ ['Tundra RX',284,6300,'#2861dd'],['Keystone S',298,7100,'#b8bfca'],
+ ['Ranger HD',352,9800,'#bf4d39'],['Boulder 4X',310,8200,'#7f9c61'],
+ ['Vandal 72',380,11600,'#fc853a'],['Alpine Touring R',410,14900,'#2b9a75'],
+ ['Nova V12',464,21500,'#b5db32'],['Obsidian X',505,29500,'#8455ea'])
+const profiles=[
+ [103,200,31,56,76,62,49,94,35],[61,204,18,28,72,71,26,90,36],
+ [117,189,29,62,69,62,48,89,39],[55,194,10,24,59,78,26,91,44],
+ [128,198,39,55,83,58,61,98,31],[110,180,32,57,80,60,51,86,32],
+ [139,213,13,52,62,76,69,99,43],[37,202,20,28,72,70,26,94,37],
+ [35,225,6,16,54,85,26,109,46],[144,201,40,66,84,54,69,92,30],
+ [70,184,24,36,69,69,32,85,40],[97,203,22,59,72,66,43,99,38],
+ [109,217,7,44,54,84,56,103,46],[41,218,9,19,56,83,26,104,47],
+ [102,171,32,58,61,58,51,79,41],[32,202,25,31,76,66,26,96,35],
+ [141,199,42,64,89,53,66,97,28],[121,184,45,55,90,51,58,83,27]]
+function trim(i,p){
+ const [a,b,y,z,n]=profiles[i]
+ const pickup=shapes[i]==='Pickup'
+ const vents=repeat(3,k=>rect(194+7*k,95,4,12,'#13192b'))
+ const rack=rect(49,y-5,129,5,'#111b29',2)+rect(64,y-8,8,10,'#141c28')+rect(154,y-8,8,10,'#141c28')
+ return (pickup?rect(17,z, a-16,7,'#1b2636',2)+rect(a-2,y+8,5,77,'#151b27')+rect(111,117,125,6,'#9ca5af'):'')+
+ ([7,15,13].includes(i)?rack+rect(93,y+6,6,n-y-13,'#141c28'):'')+
+ (i===8?rect(24,11,138,60,p,6)+rect(31,18,119,43,'#19263d',5)+rect(36,22,109,34,'#344460',3)+rect(85,18,5,44,'#142034')+rect(22,71,310,7,'#f5ecd4'):'')+
+ (i===9?'<path d="M126 67L134 49Q145 41 152 51L158 68H176V73H110Z" fill="#192138"/>':'')+
+ ([10,14].includes(i)?'<path d="M255 62l13 -11h36l6 14Z" fill="#182231"/>'+rect(282,55,20,4,'#60697d'):'')+
+ ([7,11,12,15].includes(i)?rect(118,80,3,32,'#1c213977')+rect(98,77,12,3,'#151b2a'):'')+
+ (i===13?rect(4,38,17,69,'#151928',5)+rect(299,55,36,6,'#243347'):'')+
+ (i===10?'<circle cx="165" cy="94" r="18" fill="#eee"/>'+label(165,100,'08',16,'#152037'):'')+
+ (i===14?rect(32,70,210,6,'#181a29')+vents:'')+
+ (i>=16?'<path d="M123 114L184 93 225 92 194 109Z" fill="#121622"/><path d="M139 113L214 97 176 107Z" fill="#47546b"/>'+rect(110,123,125,4,'#0c1121'):'')
+}
+function isoTrim(i,roof,start,end,nose,paint){
+ const pickup=shapes[i]==='Pickup'
+ return (pickup?tile(1,0,start-20,74,40,paint)+tile(4,5,start-27,64,41,'#162238')+repeat(5,k=>tile(5,9+12*k,start-30,3,42,'#364153')):'')+
+ ([7,13,15].includes(i)?[12,60].map(v=>box(30,v,62,4,roof,4,'#263347')).join(''):'')+
+ (i===8?side(0,74,0,1,rect(1,-76,64,37,paint)+rect(4,-73,56,28,'#23314b',3)+rect(30,-74,3,30,'#101b2c')+rect(0,-38,160,5,'#fff0cb')):'')+
+ (i===9?tile(start,7,end-start,60,roof+1,'#101628')+box(start+1,12,6,20,roof,5,'#384154')+box(start+1,42,6,20,roof,5,'#384154'):'')+
+ ([10,14].includes(i)?box(127,20,16,35,nose+2,5,'#192133'):'')+
+ (i===10?side(80,75,27,1,'<circle r="12" fill="#faf7e3"/>'+label(0,4,'08',11,'#162032')):'')+
+ (i>=16?side(63,75,27,1,'<path d="M0 10L38 -5H48L30 9Z" fill="#0f1527"/>'):'')
+}
+let segment='All'
+function showroom(){
+ const filter=['All','Street','Utility','Performance','Owned']
+ return `<div class=row><h2>Showroom</h2><small>${Object.keys(s.owned).length} / ${cars.length} OWNED</small></div>
+ <div class="row wrap filters">${filter.map(f=>btn(f,"segment='"+f+"';render(2)",segment===f?'active':'')).join('')}</div>
+ <div class=grid>${cars.map(([name,h,cost],j)=>({name,h,cost,j})).filter(({j,h})=>segment==='All'||(segment==='Owned'?s.owned[j]:segment===(['Pickup','Van','SUV','Off-road'].includes(shapes[j])?'Utility':h>=300?'Performance':'Street'))).sort((a,b)=>a.cost-b.cost).map(({name,h,cost,j})=>`<article class=card><small>${shapes[j].toUpperCase()} • ${h} HP STOCK</small><h2>${name}</h2>${car(j,s.owned[j])}${btn(s.owned[j]?'Owned • Select':'Buy • '+money(cost),'buy('+j+')',s.owned[j]?'':'primary')}</article>`).join('')}</div>`
+}
+
 const jobs=[['Detail & wax',12,240,20],['Brake service',45,620,45],['Engine rebuild',180,1650,100]]
 const fresh=i=>({paint:cars[i][3],power:0,rim:0,stripe:0})
 let s={cash:850,xp:0,selected:0,owned:{0:fresh(0)},bays:[null],wins:0,theme:0},tab=0,timer,racing=false
 const key='shiftworks-v1',current=()=>s.owned[s.selected],hp=()=>cars[s.selected][1]+current().power*24,level=()=>1+Math.floor(s.xp/100)
-function valid(v){let num=(n,max=1e10)=>Number.isInteger(n)&&n>=0&&n<=max;return v&&num(v.cash)&&num(v.xp)&&num(v.wins)&&num(v.theme,2)&&num(v.selected,5)&&v.owned?.[v.selected]&&Object.entries(v.owned).every(([i,c])=>/^[0-5]$/.test(i)&&/^#[a-f0-9]{6}$/i.test(c.paint)&&num(c.power,5)&&num(c.rim,2)&&num(c.stripe,1))&&Array.isArray(v.bays)&&v.bays.length>=1&&v.bays.length<=3&&v.bays.every(b=>b===null||num(b.id,2)&&num(b.end,1e14))}
+function valid(v){let num=(n,max=1e10)=>Number.isInteger(n)&&n>=0&&n<=max;return v&&num(v.cash)&&num(v.xp)&&num(v.wins)&&num(v.theme,2)&&num(v.selected,cars.length-1)&&v.owned?.[v.selected]&&Object.entries(v.owned).every(([i,c])=>/^(0|[1-9]\d?)$/.test(i)&&+i<cars.length&&/^#[a-f0-9]{6}$/i.test(c.paint)&&num(c.power,5)&&num(c.rim,2)&&num(c.stripe,1))&&Array.isArray(v.bays)&&v.bays.length>=1&&v.bays.length<=3&&v.bays.every(b=>b===null||num(b.id,2)&&num(b.end,1e14))}
 try{let v=JSON.parse(localStorage.getItem(key));if(valid(v))s=v}catch{}
 function save(){try{localStorage.setItem(key,JSON.stringify(s))}catch{$('#status').textContent='Autosave unavailable • Export before closing'}}
 function backup(){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(s)]));a.download='shiftworks-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
-$('#fileInput').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!valid(v)||racing)throw Error();if(confirm('Replace your current garage with this save?')){s=v;render(0)}}catch{toast('Cannot load this save right now')}e.target.value=''}
+$('#fileInput').onchange=async e=>{try{let v=JSON.parse(await e.target.files[0].text());if(!valid(v)||racing)throw Error();if(confirm('Replace your current garage with this save?')){s=v;decorating=false;panel=0;chosen=-1;render(0)}}catch{toast('Cannot load this save right now')}e.target.value=''}
 function toast(m){clearTimeout(timer);$('#notice').textContent=m;timer=setTimeout(()=>$('#notice').textContent='',2400)}
 function pay(n){if(n>s.cash){toast('Earn '+money(n-s.cash)+' more in Jobs');return false}s.cash-=n;return true}
 let serial=0
 function car(i,c=fresh(i),moving=false){
 const id='auto'+(++serial),url=k=>'url(#'+id+k+')',p=c.paint,r=c.rim
-const [a,b,y,z,nose]=[[103,200,31,56,76],[61,204,18,28,72],[117,189,29,62,69],[55,194,10,24,59],[128,198,39,55,83],[110,180,32,57,80]][i]
+const [a,b,y,z,nose]=profiles[i]
 let body=`M12 118L16 ${z+12} Q17 ${z+5} 39 ${z+4} Q${a-12} ${y+3} ${a+11} ${y} Q${b-18} ${y-4} ${b} ${y+2} Q${b+14} ${y+6} 261 ${nose-8} Q333 ${nose-4} 341 ${nose+10} L348 111 345 120 350 128 319 131 H38 L10 124Z`
-let glass=`M${a-20} ${nose-10}L${a+3} ${y+9} Q${a+14} ${y+3} ${b-6} ${y+8} Q${b+4} ${y+9} 246 ${nose-7}Z`
+if(shapes[i]==='Pickup')body=`M12 118L16 ${z} H${a-4}L${a} ${y+7}Q${a} ${y} ${a+10} ${y}H${b}L259 ${nose-8} 340 ${nose} 348 126H10Z`
+if(i===9)body='M12 118L16 77 46 66H176L187 40H201L261 76 332 85 346 103 348 129H16Z'
+if([7,8,13,15].includes(i))body=`M12 119L19 ${y+11}Q20 ${y} 39 ${y}H${b}L261 ${nose-8}L339 ${nose+1}L348 126H10Z`
+let glass=`M${shapes[i]==="Pickup"?a+3:a-20} ${nose-10}L${a+3} ${y+9} Q${a+14} ${y+3} ${b-6} ${y+8} Q${b+4} ${y+9} 246 ${nose-7}Z`
 let metal=['#cbd9e9','#efb966','#59637a'][r],spokes=[5,8,10][r]
+if(i===9)glass='M182 73L190 44H201L244 76Z'
 function gradient(k,colors){return `<linearGradient id="${id+k}" x2="0" y2="1">${colors.map(([o,color,alpha=1])=>`<stop offset="${o}" stop-color="${color}" stop-opacity="${alpha}"/>`).join('')}</linearGradient>`}
 return `<svg viewBox="0 0 360 160"><defs>
 ${gradient('shade',[[0,'white',.48],[.12,'white',.08],[.35,'#170631',.2],[.45,'white',.27],[.47,'white',.04],[.65,'#080528',.23],[.89,'#160728',.56],[.94,'white',.14],[1,'black',.6]])}
@@ -103,7 +163,8 @@ ${[76,277].map(x=>`<circle cx="${x}" cy="114" r="38" fill="#0b0a16" stroke="${p}
 <path d="${glass}" fill="${url('windows')}" stroke="#111222" stroke-width="4"/>
 <g clip-path="${url('glass')}"><path d="M82 78L159 8H197L120 78H82M132 78L209 8H215L147 78" fill="#d4f2ff" opacity=".17"/><path d="M151 18L134 74" stroke="#101426" stroke-width="7"/><path d="M195 ${y}L239 ${nose}" stroke="#101426" stroke-width="4"/></g>
 <path d="M229 ${nose-5}l-14 -3q-9 -12 7 -10l6 3Z" fill="#101421"/><path d="M213 ${nose-14}h10" stroke="${p}" stroke-width="2"/>
-${[2,5].includes(i)||c.power>=3?`<path d="M32 ${z+8}l-9 -15H6v-6h59v5H35l9 15" fill="#161929"/><path d="M7 ${z-12}h56" stroke="${p}" stroke-width="2"/>`:''}
+${trim(i,p)}
+${[2,5,10,17].includes(i)||c.power>=3?`<path d="M32 ${z+8}l-9 -15H6v-6h59v5H35l9 15" fill="#161929"/><path d="M7 ${z-12}h56" stroke="${p}" stroke-width="2"/>`:''}
 ${[76,277].map(x=>`<g transform="translate(${x} 114)"><circle r="35" fill="#0a0a13" stroke="#252333" stroke-width="2"/><circle r="31" fill="none" stroke="#212030" stroke-dasharray="5 2"/><circle r="25" fill="#0e101b" stroke="${url('metal')}" stroke-width="2.5"/><circle r="18" fill="#383b48" stroke="#686b78"/><circle r="15" stroke="#141520" stroke-dasharray="1 4" fill="none" stroke-width="2"/><rect x="10" y="-9" width="8" height="18" rx="3" fill="#ff452d"/><g class="rotor">${repeat(spokes,k=>`<path transform="rotate(${k*360/spokes})" fill="${metal}" stroke="#111421" stroke-width=".65" d="M-3 0L-5 -22H${r?-1:3}L4 -5Z"/>`)}<circle r="6.5" fill="#222331" stroke="${metal}" stroke-width="2"/>${repeat(5,k=>`<circle transform="rotate(${72*k})" cy="-4" r=".9" fill="#eee"/>`)}</g></g>`).join('')}</svg>`
 }
 function garage(){
@@ -155,7 +216,7 @@ const side=(u,v,z,dir,body)=>group(u,v,z,`<g transform="matrix(${dir} .5 0 1 0 0
 const rect=(x,y,w,h,c,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
 const label=(x,y,t,size=12,col='#fff')=>`<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" font-weight="900" fill="${col}">${t}</text>`
 function model(i,c){
- const paint=c.paint,metal=['#dde9f2','#edb967','#788199'][c.rim],high=[0,9,0,16,-4,-2][i],roof=62+high,start=[49,25,48,20,61,51][i],end=[94,90,89,91,98,86][i],nose=[35,36,39,44,31,32][i]
+ const paint=c.paint,metal=['#dde9f2','#edb967','#788199'][c.rim],[,,,,,roof,start,end,nose]=profiles[i]
  const face=(a,color)=>poly(a,color,'#121626',1.15)
  const tyre=x=>side(x,40,16,1,`<circle r="17" fill="#0b0e19" stroke="#292f40" stroke-width="2"/><circle r="11.5" fill="#141925" stroke="${metal}" stroke-width="2"/>${repeat(5+c.rim*2,k=>`<path transform="rotate(${k*360/(5+c.rim*2)})" d="M-2 1L-1 -11H3L1 1" fill="${metal}"/>`)}<circle r="3" fill="#39445b"/>`)
  return group(-82,-37,0,
@@ -176,8 +237,9 @@ function model(i,c){
  face([[162,0,nose-3],[162,74,nose-3],[164,74,12],[164,0,12]],paint)+
  side(163,0,0,-1,rect(3,-nose+6,68,9,'#161c2f',3)+rect(5,-nose+7,17,5,'#fffbd8',2)+rect(52,-nose+7,17,5,'#fffbd8',2)+rect(14,-18,46,6,'#101222',2)+rect(28,-20,18,6,'#e7e3cd'))+
  side(0,74,0,1,rect(0,-34,161,22,'#14103542')+rect(2,-35,151,1.6,'#fff8')+rect(2,-31,10,5,'#ff505e')+rect(55,-32,10,2,'#1d2032')+rect(50,-14,62,5,'#111525')+rect(108,-41,12,6,'#192136',3)+(c.stripe?rect(2,-24,154,4,'#fff'):''))+
+ isoTrim(i,roof,start,end,nose,paint)+
  group(0,35,0,tyre(31)+tyre(132))+
- (c.power>=3||i===5||i===2?box(8,8,3,4,35,12,'#151524')+box(8,62,3,4,35,12,'#151524')+box(1,-2,12,78,47,3,'#252938'):''))
+ (c.power>=3||[5,2,10,17].includes(i)?box(8,8,3,4,35,12,'#151524')+box(8,62,3,4,35,12,'#151524')+box(1,-2,12,78,47,3,'#252938'):''))
 }
 function mechanic(k,working,walk=false){
  let coat=['#ff9746','#3ed4bc','#ab99ff','#fd627c'][s.staff[k]],skin=['#ffbc86','#ab624b','#e5a46d','#754537'][s.staff[k]]
@@ -200,17 +262,163 @@ function prop(type,pos=0){
  if(type===3)return box(0,0,28,68,0,40,dark)+box(-1,-1,31,70,40,5,'#d39c6c')+box(7,21,6,30,45,21,'#161a2b')+side(13,21,48,-1,rect(1,-17,28,16,'#55d7d0'))
  return box(1,0,25,67,0,43,'#374059')+box(-2,-2,33,71,43,6,'#9cacc2')+repeat(4,k=>box(6,6+k*15,11,9,49,16,k%2?red:'#f3be4d'))
 }
+const catalog=[
+ ['Club sofa',350,45,96],['Walnut table',160,42,66],['Palm',90,30,30],['Arcade',680,42,44],['Trophy case',950,30,80],['Floor lamp',110,20,20],['Record cabinet',440,32,68],['Pit stool',75,24,24]]
+let camera='All',decorating=false,chosen=-1,drag=null,preview=null
+function furnishing(t){
+ const dark='#242a42',wood='#ba7951',mint='#55d5be'
+ switch(t){
+ case 0:return box(2,1,40,94,0,15,'#b24832')+box(0,0,10,96,10,33,'#ff8044')+repeat(3,j=>box(10,5+j*29,34,28,14,8,'#ff9e57'))+repeat(2,j=>box(0,j*89,45,7,12,17,'#e86d38'))
+ case 1:return repeat(4,k=>box(2+33*(k%2),3+54*(k>>1),4,5,0,18,dark))+box(0,0,42,66,18,5,wood)+box(9,14,20,22,23,3,'#ede5d0')+box(24,45,8,8,23,10,mint)
+ case 2:return box(3,3,24,24,0,24,'#efd2a5')+box(13,13,4,4,24,32,wood)+group(15,15,53,repeat(9,n=>`<ellipse transform="rotate(${n*41})" cx="12" rx="18" ry="6" fill="${['#2a9879','#72cb8c','#46b89a'][n%3]}"/>`))
+ case 3:return box(0,0,32,44,0,89,'#745ccb')+side(32,0,0,-1,rect(1,-88,42,85,dark)+rect(4,-84,36,9,'#ff5c90')+rect(5,-70,34,29,'#2884ad')+rect(9,-54,12,4,'#84f3cd')+rect(26,-63,9,9,'#ffcd5f'))+box(28,0,14,44,36,5,'#523a9a')+box(36,12,4,5,41,7,'#ff5365')
+ case 4:return box(0,0,27,80,0,78,dark)+side(27,0,0,-1,repeat(2,n=>rect(3,-74+n*35,74,32,'#394f68')+repeat(3,j=>`<path transform="translate(${9+j*24} ${-71+n*35})" fill="#ffcc55" d="M0 0H14L9 13V21H14V24H0V21H5V13Z"/>`)))+box(0,0,30,80,78,5,wood)
+ case 5:return box(0,0,20,20,0,3,dark)+box(9,9,2,2,3,69,'#edac6a')+box(0,0,20,20,59,19,'#ffe6a3')
+ case 6:return box(0,0,32,68,0,44,wood)+side(32,0,0,-1,repeat(14,n=>rect(5+4*n,-38,3,32,['#f5b454','#432e4b','#7b9ba4'][n%3])))+tile(4,10,24,32,45,dark)+group(16,26,46,'<ellipse rx="15" ry="8" fill="#111523"/><ellipse rx="5" ry="3" fill="#ff8655"/>')
+ default:return box(0,0,24,24,0,3,dark)+box(10,10,4,4,3,24,'#c9cad2')+box(0,0,24,24,27,6,'#f05349')
+ }
+}
+function dims(f){const [,,a,b]=catalog[f.t];return f.r?[b,a]:[a,b]}
+function fits(f,list=s.items,skip=chosen){
+ const [w,h]=dims(f)
+ return f.x>=0&&f.y>=0&&f.x+w<=480&&f.y+h<=200&&!list.some((a,i)=>{
+ if(i===skip||a.stored)return false
+ const [l,d]=dims(a)
+ return a.x<f.x+w&&a.x+l>f.x&&a.y<f.y+h&&a.y+d>f.y
+ })
+}
+function loadRoom(){
+ if(!Number.isInteger(s.wing)||s.wing<0||s.wing>2)s.wing=0
+ if(!Array.isArray(s.items))s.items=[{t:0,x:20,y:42},{t:1,x:86,y:58},{t:2,x:22,y:155}]
+ let checked=[]
+ for(let f of s.items.slice(0,40)){
+ if(!f||!Number.isInteger(f.t)||!catalog[f.t]||!Number.isInteger(f.x)||!Number.isInteger(f.y))continue
+ let a={x:f.x,y:f.y,t:f.t,r:!!f.r,stored:!!f.stored}
+ if(!fits(a,checked,-1))a.stored=true
+ checked.push(a)
+ }
+ s.items=checked
+ s.show=Array.isArray(s.show)?[...new Set(s.show.filter(i=>Number.isInteger(i)&&s.owned[i]))]:[]
+}
+function room(){
+ let floor=repeat(12,k=>repeat(5,m=>tile(k*40,m*40,40,40,0,(k+m)%2?'#986b55':'#a9785b','#75503e')))
+ let items=s.items.map((f,i)=>[i===chosen&&preview?preview:f,i]).filter(([f])=>!f.stored).sort(([a],[b])=>a.x+a.y-b.x-b.y)
+ return floor+tile(15,26,145,145,1,'#245667','#f2bd73',3)+tile(21,32,133,133,1,'none','#71a899',2)+items.map(([f,i])=>{
+ const [w,h]=dims(f),color=fits(f,s.items,i)?'#79ffda':'#ff5e66'
+ return group(f.x,f.y,1,`<g data-item="${i}">${tile(0,0,w,h,0,decorating&&chosen===i?color:'#17162966',decorating&&chosen===i?color:'none',5)}${f.r?`<g transform="scale(-1 1)">${furnishing(f.t)}</g>`:furnishing(f.t)}</g>`)
+ }).join('')
+}
+function addition(display,zone){
+ const depth=200+160*s.wing
+ return group(0,480,0,box(0,0,490,depth,-23,22,'#303a54')+box(-8,0,8,depth,0,125,'#485574')+side(0,0,0,-1,rect(0,-117,depth,112,'#30364c')+rect(0,-110,depth,5,'#ffba50')+repeat(1+s.wing,n=>rect(n*160+20,-87,120,49,'#171e31')+rect(n*160+26,-81,108,36,n?'#65b8b5':'#de754f')+rect(n*160+26,-71,108,7,'#f2d399')))+room()+
+ repeat(2*s.wing,k=>{
+ const u=130+220*(k%2),v=280+160*(k>>1),i=display[k+3]
+ return tile(u-98,v-61,196,122,0,'#202f44','#ffbf62',3)+(i==null?group(u,v,1,label(0,6,'+',36)):group(u,v,1,model(i,s.owned[i])))+zone(u,v,i==null?'render(2)':'selectRide('+i+')',i==null?'Shop':'Drive')
+ }))
+}
+function expandDisplay(){
+ if(s.wing<2&&pay(3500+3500*s.wing)){s.wing++;camera='Gallery';panel=0;render();toast('Two new display spaces')}
+}
+function decorate(on){
+ if(!on)camera='Gallery'
+ decorating=on;chosen=-1;preview=drag=null;render(0)
+}
+function drawRoom(){
+ return `<svg id="room" viewBox="-220 -85 730 455"><g id="floor">${room()}</g></svg>`
+}
+function redrawRoom(){if($('#floor'))$('#floor').innerHTML=room()}
+function addFurniture(t){
+ if(s.items.length>=40)return toast('Storage full • 40 items')
+ if(!pay(catalog[t][1]))return
+ chosen=s.items.push({t,x:0,y:0,stored:true,r:false})-1
+ render();toast('Tap the floor to place')
+}
+function editItem(action){
+ const f=s.items[chosen];if(!f)return
+ if(action==='store'){f.stored=true;chosen=-1}
+ else if(action==='rotate'){
+ const a={...f,r:!f.r}
+ if(!a.stored&&!fits(a))return toast('Move to a clearer spot first')
+ f.r=a.r
+ }
+ render()
+}
+function decorMenu(){
+ const f=s.items[chosen]
+ return `<div class=row><h2>Lounge</h2>${btn('Done','decorate(false)','primary')}</div>
+ <p>Drag furniture or select a piece and tap the floor. Red means the space is blocked. Items in storage stay yours.</p>
+ <div class="row wrap"><b>${f?catalog[f.t][0]:'Choose a piece'}</b>${f?btn('Rotate',"editItem('rotate')")+btn(f.stored?'Cancel':'Store',"editItem('store')"):''}</div>
+ <div class="filters row wrap">${s.items.map((a,i)=>btn(catalog[a.t][0]+(a.stored?' · stored':''),'chosen='+i+';render()',chosen===i?'active':'')).join('')}</div>
+ <h2>Furniture shop</h2><div class="decorGrid">${catalog.map(([name,price],i)=>`<article class=card><svg viewBox="-100 -88 175 174">${furnishing(i)}</svg><b>${name}</b>${btn('Buy '+money(price),'addFurniture('+i+')')}</article>`).join('')}</div>`
+}
+function bindFloor(){
+ const svg=$('#room')
+ if(!svg)return
+ function point(e){
+ const {x,y}=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse())
+ return {x:y+x/2,y:y-x/2}
+ }
+ svg.onpointerdown=e=>{
+ if(drag||!e.isPrimary)return
+ const hit=e.target.closest('[data-item]'),p=point(e)
+ if(hit)chosen=Number(hit.dataset.item)
+ const f=s.items[chosen];if(!f)return
+ const [w,h]=dims(f)
+ drag={x:hit?p.x-f.x:w/2,y:hit?p.y-f.y:h/2,id:e.pointerId}
+ svg.setPointerCapture(e.pointerId);redrawRoom()
+ if(!hit)svg.onpointermove(e)
+ }
+ svg.onpointermove=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ const p=point(e),f=s.items[chosen],[w,h]=dims(f)
+ preview={...f,stored:false,x:Math.round(Math.max(0,Math.min(480-w,p.x-drag.x))),y:Math.round(Math.max(0,Math.min(200-h,p.y-drag.y)))}
+ redrawRoom()
+ }
+ svg.onpointerup=e=>{
+ if(!drag||drag.id!==e.pointerId)return
+ if(preview){if(fits(preview))s.items[chosen]=preview;else toast('Space occupied')}
+ preview=drag=null;render()
+ }
+ svg.onpointercancel=()=>{preview=drag=null;redrawRoom()}
+}
+function activeTech(k){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)return mechanic(k,false)
+ const coat=['#ff9746','#3ed4bc','#ab99ff','#fd627c'][s.staff[k]],skin=['#ffbc86','#ab624b','#e5a46d','#754537'][s.staff[k]]
+ const frames=121
+ const keys=Array.from({length:frames},(_,j)=>{
+ const t=((j+24*k)%120)/12,dir=t<5?1:-1,time=t%5
+ const u=Math.min(1,time/2)
+ const x=dir*(u-.5)*32
+ const step=u*6,phase=step%1
+ const legs=[-1,1].map((side,i)=>{
+ const wave=(step/2+i*.5)%1
+ const dx=u===1||u===0?0:dir*7*(wave<.5?.5-2*wave:2*wave-1.5)
+ const lift=wave>.5?4*Math.sin((wave-.5)*Math.PI*2):0
+ const foot=side*5+dx
+ return `M${side*4} -17 L${(foot*.75-lift*.7).toFixed(2)} ${(-9-lift).toFixed(2)} L${foot.toFixed(2)} ${(dx*.5-lift-2).toFixed(2)}`
+ })
+ const bob=1.7*Math.sin(Math.PI*phase),lean=time>2?Math.sin((time-2)*Math.PI/3):0
+ return {facing:-dir,x:x+' '+x/2,legs,bob:'0 '+(-bob+lean*4),arm:time<2?58+Math.sin(step*Math.PI)*20:58*(1-lean)+lean*(-14+25*Math.cos(6*Math.PI*time))}
+ })
+ const anim=(a,values,type='')=>`<${type?'animateTransform':'animate'} attributeName="${a}" ${type?'type="'+type+'"':''} dur="10s" repeatCount="indefinite" values="${keys.map(values).join(';')}"/>`
+ return `<g>${anim('transform',f=>f.x,'translate')}<ellipse rx="14" ry="5" fill="#08142988"/>
+ ${repeat(2,i=>`<path d="${keys[0].legs[i]}" fill="none" stroke="#161e34" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">${anim('d',f=>f.legs[i])}</path>`)}
+ <g>${anim('transform',f=>f.bob,'translate')}<g>${anim('transform',f=>f.facing+' 1','scale')}${rect(-10,-35,20,20,coat,5)}${rect(-10,-21,20,4,'#243149')}${rect(-8,-49,17,17,skin,6)}${rect(-11,-53,22,11,coat,5)}${rect(-15,-45,20,4,'#202a43',2)}${rect(-6,-41,2,3,'#101827')}
+ <g>${anim('transform',f=>-f.arm+' -7 -30','rotate')}${rect(-21,-31,14,7,coat,3)}${rect(-24,-31,7,7,'#21283e',2)}${rect(-23,-41,3,14,'#bed5df')}${rect(-25,-43,7,5,'#dae1e8',2)}</g>
+ ${rect(6,-33,7,15,coat,3)}${rect(6,-21,7,6,'#182339',2)}</g></g></g>`
+}
+
 let arriving=-1
 function workshop(){
- const accent=['#ffac53','#4ce9d6','#bb95ff'][s.theme],display=[s.selected,...Object.keys(s.owned).map(Number).filter(i=>i!==s.selected)]
+ const accent=['#ffac53','#4ce9d6','#bb95ff'][s.theme],display=[...new Set([s.selected,...s.show,...Object.keys(s.owned).map(Number)])],depth=200+160*s.wing
  const targetZone=(u,v,action,text,service=false)=>group(u,v,4,`<g class="hot" role="button" tabindex="0" aria-label="${text}" onclick="${action}" onkeydown="if(event.key==='Enter')this.onclick()">
  ${tile(-94,-55,188,110,0,'transparent')}
  ${service?group(103,0,0,(arriving===Math.round((v-88)/148)?'<animate attributeName="opacity" values="0;0;1" dur="1s"/>':'')+rect(-27,-16,54,32,text==='Collect'?'#6bf6bc':'#19233b',12)+label(0,7,text==='Collect'?'$':text==='Busy'?'•••':text==='Expand'?'+':'01'.replace('1',String(Math.round((v-88)/148)+1)),21,text==='Collect'?'#152130':accent)):''}</g>`)
- return `<svg id="iso" viewBox="0 0 1040 700" xmlns="http://www.w3.org/2000/svg">
+ return `<div class="lens">${['All','Bays','Gallery'].map(v=>btn(v,"camera='"+v+"';render()",camera===v?'chosen':'')).join('')}</div><svg id="iso" viewBox="${camera==='Bays'?'0 0 1040 700':camera==='Gallery'?`-${depth} 270 ${550+depth} ${430+depth/2}`:`-${depth} 0 ${1040+depth} ${700+depth/2}`}" xmlns="http://www.w3.org/2000/svg">
  <defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#7491ad"/><stop offset="1" stop-color="#131e35"/></linearGradient>
  <linearGradient id="sky2" x2="0" y2="1"><stop stop-color="#695388"/><stop offset=".67" stop-color="${accent}"/><stop offset="1" stop-color="#ffe9b2"/></linearGradient>
  <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#42506c"/></pattern></defs>
- ${rect(0,0,1040,700,'url(#dots)')}
+ ${rect(-depth,0,1040+depth,700+depth/2,'url(#dots)')}
  <g transform="translate(520 170)">
  ${box(-8,-8,498,498,-22,22,'#303a54')}${box(-8,0,8,490,0,153,'#4e5871')}${box(0,-8,490,8,0,153,'#34435d')}
  ${repeat(2,k=>side(0,0,0,k?1:-1,rect(0,-148,490,148,k?'#35455e':'#465672')+rect(0,-58,490,58,'#202a42')+rect(0,-62,490,5,accent)+repeat(9,i=>rect(i*60,-147,2,84,'#19263b44'))+rect(0,-152,490,8,'#7d899b')+repeat(3,i=>rect(25+i*163,-134,108,6,'#e3fbff',3))))}
@@ -228,12 +436,13 @@ function workshop(){
  const platform=repeat(2,w=>box(284,v-37+64*w,166,12,0,5,'#223149'))
  const carried=b?group(367,v,5,'<g>'+slide('98 49','0 0',1.1)+'<g transform="scale(.91)">'+model(b.car,fresh(b.car))+'</g></g>'):''
  const deck=arrival?'<g>'+rising+platform+carried+'</g>':group(0,0,lift,platform+carried)
- const technician=group(425,v+54,0,'<g>'+(arrival?slide('-38 -19','-38 -19',.55)+slide('-38 -19','0 0',1.44,.55):'')+mechanic(k,working,arrival)+(working?'<circle cx="-23" cy="-38" r="5" fill="#fff2b0"><animate attributeName="opacity" values="0;0;1;0" dur=".65s" repeatCount="indefinite"/></circle>':'')+'</g>')
+ const technician=group(398,v+50,0,working?activeTech(k):mechanic(k,false))
  const right=k>=s.bays.length?group(367,v,0,label(0,8,'+',36,'#ffa760')):
  box(355,v-55,13,14,0,96,accent)+deck+box(355,v+44,13,14,0,96,accent)+box(355,v+44,13,14,84,8,'#263148')+'<g>'+technician+'</g>'
  return left+right
  })}
  ${repeat(3,k=>targetZone(150,88+148*k,display[k]==null?'render(2)':k?'selectRide('+display[k]+')':'render(3)',display[k]==null?'Shop':k?'Drive':'Tune')+targetZone(367,88+148*k,'bayOpen('+k+')',k>=s.bays.length?'Expand':s.bays[k]?s.bays[k].end<=Date.now()?'Collect':'Busy':'Jobs',true))}
+ ${addition(display,targetZone)}
  ${panel===1?repeat(4,k=>group(18,slots[k]+31,70,`<g class="hot" onclick="slot=${k};render()">${rect(-32,-22,64,44,slot===k?accent:'#19233b',13)}${label(0,8,'0'+(k+1),24,slot===k?'#111a28':'#fff')}</g>`)):''}
  </g></svg>`
 }
@@ -242,6 +451,7 @@ const clients=['Ari','Jada','Diego','Sam','Nina','Ray','Mack','Jo']
 const gear=[['Standard storage',0,'Original workshop furnishings'],['Tire rack',650,'Brake jobs 20% faster'],['Cold drinks',850,'All jobs pay 10% more'],['Diagnostics',1200,'Rebuilds 25% faster'],['Polish station',450,'Detail jobs pay 25% more']]
 let panel=0,slot=0
 function migrate(){
+ loadRoom()
  const ok=(v,m)=>Number.isInteger(v)&&v>=0&&v<=m
  if(!Array.isArray(s.layout)||s.layout.length!==4||!s.layout.every(n=>ok(n,4)))s.layout=[0,0,0,0]
  s.gear=gear.map((_,i)=>i===0||s.layout.includes(i)||s.gear?.[i]===true)
@@ -249,7 +459,7 @@ function migrate(){
  s.finished=[0,1,2].map(k=>ok(s.finished?.[k],1e8)?s.finished[k]:0)
 
  s.bays.forEach((b,k)=>{if(b){
- if(!ok(b.car,5))b.car=(k+1+b.id)%6
+ if(!ok(b.car,cars.length-1))b.car=(k+1+b.id)%6
  if(!ok(b.fee,4000))b.fee=jobs[b.id][2]
  if(!ok(b.duration,180)||!b.duration)b.duration=jobs[b.id][1]
  if(!ok(b.client,7))b.client=k
@@ -257,7 +467,7 @@ function migrate(){
 }
 const count=()=>s.finished.reduce((x,y)=>x+y,0)
 function quote(k,id){
- const has=n=>s.layout.includes(n),client=(count()+k*3+id*5)%8,car=(client+id+k+1)%6
+ const has=n=>s.layout.includes(n),client=(count()+k*3+id*5)%8,car=(count()+id*5+k*3+1)%cars.length
  let duration=Math.ceil(jobs[id][1]*(1-s.staff[k]*.10)*(has(1)&&id===1?.8:has(3)&&id===2?.75:1))
  let fee=Math.round(jobs[id][2]*(1+(has(2)?.1:0)+(has(4)&&id===0?.25:0)+Math.min(.2,Math.floor(count()/5)*.02)))
  return {id,client,car,duration,fee}
@@ -266,7 +476,7 @@ function startJob(k,id){
  if(k>=s.bays.length||s.bays[k])return
  let q=quote(k,id)
  s.bays[k]={...q,end:Date.now()+q.duration*1000}
- arriving=k;panel=0;render(0);arriving=-1;toast(clients[q.client]+' • '+jobs[id][0]+' started')
+ if(camera==='Gallery')camera='Bays';arriving=k;panel=0;render(0);arriving=-1;toast(clients[q.client]+' • '+jobs[id][0]+' started')
 }
 function claim(k){
  const b=s.bays[k]
@@ -277,7 +487,7 @@ function claim(k){
  const up=earn(b.fee+extra,xp)
  render();toast('+'+money(b.fee+extra+(up?250:0))+' • '+xp+' XP'+(extra?' • 5-job bonus':'')+(up?' • Level up':''))
 }
-function selectRide(i){s.selected=i;panel=0;render(0)}
+function selectRide(i){s.show=[s.selected,...s.show].filter((j,k,a)=>a.indexOf(j)===k&&j!==i);s.selected=i;if(camera==='Gallery')camera='Bays';panel=0;render(0)}
 function bayOpen(k){
  if(s.bays[k]?.end<=Date.now())return claim(k)
  render(1);document.getElementById('shopBay'+k)?.scrollIntoView({block:'center'})
@@ -297,18 +507,22 @@ function install(i){
  if(i&&previous>=0)s.layout[previous]=s.layout[slot]
  s.layout[slot]=i;render()
 }
-function switchPanel(n){panel=n;render(0)}
+function switchPanel(n){if(n===1&&camera==='Gallery')camera='All';panel=n;render(0)}
 function home(){
+ if(decorating)return decorMenu()
+
 
  const tabs=['Workshop','Build','Crew','Cars'].map((label,k)=>btn(label,'switchPanel('+k+')',panel===k?'chosen':'')).join('')
  const intro=`<div class="row sub">${tabs}</div>`
- if(panel===1)return intro+`<h2>Fit out your shop</h2><p>Choose a spot along the left wall, starting from the back corner. Move equipment for free. Bonuses apply to new jobs.</p><div class="row sub">${s.layout.map((i,k)=>btn('0'+(k+1),'slot='+k+';render()',slot===k?'chosen':'')).join('')}</div>
+ if(panel===1)return intro+`<div class=card><small>PROPERTY • ${3+s.wing*2} DISPLAY SPACES</small>
+ ${btn('Arrange lounge','decorate(true)','primary')}
+ ${s.wing<2?btn('Add two display spaces • '+money(3500+3500*s.wing),'expandDisplay()'):'Gallery fully expanded'}</div><h2>Fit out your shop</h2><p>Choose a spot along the left wall, starting from the back corner. Move equipment for free. Bonuses apply to new jobs.</p><div class="row sub">${s.layout.map((i,k)=>btn('0'+(k+1),'slot='+k+';render()',slot===k?'chosen':'')).join('')}</div>
  <div class="row wrap"><b>Lighting</b>${['Sunset','Mint','Violet'].map((a,j)=>btn(a,'s.theme='+j+';render()',s.theme===j?'active':'')).join('')}</div>
  <div class=grid>${gear.map(([name,cost,desc],i)=>`<article class=card><svg viewBox="-90 -70 150 145" style="height:94px">${prop(i)}</svg><b>${name}</b><p>${desc}</p>${btn(s.layout[slot]===i?'Installed':!s.gear[i]?'Install • '+money(cost):i&&s.layout.includes(i)?'Swap spots':'Place here','install('+i+')','',s.layout[slot]===i)}</article>`).join('')}</div>`
  if(panel===2)return intro+`<h2>Service crew</h2><p>Each bay starts with a rookie. Hire a faster specialist between jobs. One-time cost, no wages.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${s.finished[k]} JOBS</small><div class=row><h2>${team[s.staff[k]]}</h2><svg viewBox="-33 -62 62 70" style="width:70px">${mechanic(k,!!b)}</svg></div><p>${s.staff[k]*10}% less service time</p>${btn(s.staff[k]===3?'Master mechanic':b?'Finish job first':'Hire '+team[s.staff[k]+1]+' • '+money(750*(1+s.staff[k])),'train('+k+')','primary',!!b||s.staff[k]===3)}</article>`).join('')}</div>`+expansion()
- if(panel===3)return intro+`<div class=row><h2>Collection</h2><small>${Object.keys(s.owned).length} / 6 OWNED</small></div><div class=grid>${Object.entries(s.owned).map(([i,c])=>`<article class=card>${car(+i,c)}${btn(cars[i][0]+(+i===s.selected?' • Active':''),'selectRide('+i+')',+i===s.selected?'active':'')}</article>`).join('')}</div>`+btn('Browse showroom','render(2)')
+ if(panel===3)return intro+`<div class=row><h2>Collection</h2><small>${Object.keys(s.owned).length} / ${cars.length} OWNED</small></div><div class=grid>${Object.entries(s.owned).map(([i,c])=>`<article class=card>${car(+i,c)}${btn(cars[i][0]+(+i===s.selected?' • Active':''),'selectRide('+i+')',+i===s.selected?'active':'')}</article>`).join('')}</div>`+btn('Browse showroom','render(2)')
  return intro+`<div class=row><div><small>CHICAGO • ${hp()} HP • ${s.wins} WINS</small><h1>${cars[s.selected][0]}</h1></div>${btn('Find work','render(1)','primary')}</div>
- <p>Tap a car to tune or select it. Tap a lift to manage jobs.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${team[s.staff[k]].toUpperCase()}</small>${b?ticket(k):btn('Choose a job','bayOpen('+k+')')}</article>`).join('')}</div>
+ <p>Tap a car or lift. Open Build to furnish your lounge and expand.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${team[s.staff[k]].toUpperCase()}</small>${b?ticket(k):btn('Choose a job','bayOpen('+k+')')}</article>`).join('')}</div>
  <div class=card><div class=row><b>Service streak</b><b class=gold>${count()%5} / 5</b></div><progress class=work max=5 value="${count()%5}"></progress><p>Earn $500 every five jobs. Current reputation bonus +${Math.min(20,Math.floor(count()/5)*2)}%.</p><small>${count()} JOBS DONE • ${100-s.xp%100} XP TO LEVEL ${level()+1}</small></div>`
 }
 const ticket=k=>{const b=s.bays[k];return `<b>${clients[b.client]} • ${cars[b.car][0]}</b><p>${jobs[b.id][0]} · ${money(b.fee)}</p><div id="bay${k}"></div>${b.helped?'':btn('Help with repair','assist('+k+')','help')}`}
@@ -325,7 +539,7 @@ function tick(){
  if(el&&el.nextElementSibling?.classList.contains('help'))el.nextElementSibling.hidden=left<=0
  if(el&&(!el.firstChild||left>0||el.querySelector('.work')))el.innerHTML=left>0?'<progress class=work max="'+b.duration+'" value="'+(b.duration-left)+'"></progress>'+btn(left+'s remaining','','',true):btn('Collect '+money(b.fee),'claim('+k+')','primary')
  })
- if(tab===0){
+ if(tab===0&&!decorating){
  const done=s.bays.map(b=>b&&b.end<=Date.now()?1:0).join('')
  if($('#scene').dataset.done!==done){$('#scene').dataset.done=done;$('#scene').innerHTML=workshop()}
  const action=$('main>.row>.primary')
@@ -337,17 +551,18 @@ setInterval(tick,500)
 function render(n=tab){
 if(tab!==n||n===0)window.scrollTo(0,0)
 
-if(tab!==n)panel=0;tab=n;migrate();save();hud()
-$('#scene').innerHTML=n===0?workshop():n===3?garage():''
+if(tab!==n||n!==0){panel=0;decorating=false;chosen=-1;drag=preview=null}tab=n;migrate();save();hud()
+$('#scene').innerHTML=n===0?(decorating?drawRoom():workshop()):n===3?garage():''
 $('nav').innerHTML=['Garage','Jobs','Shop','Tuning','Race'].map((a,i)=>btn(a,'render('+i+')',i===n?'active':'',racing)).join('')
 let c=current(),i=s.selected
 $('main').innerHTML=[home,board,
-()=>`<h2>Showroom</h2><div class=grid>${cars.map(([name,h,cost],j)=>`<div class=card><small>${h} HP STOCK</small><h2>${name}</h2>${car(j,s.owned[j])}${btn(s.owned[j]?'Owned • Select':'Buy • '+money(cost),'buy('+j+')',s.owned[j]?'':'primary')}</div>`).join('')}</div>`,
+showroom,
 ()=>`<h2>${cars[i][0]} • ${hp()} HP</h2><div class=grid><div class=card><b>Paint booth</b><div class="row wrap">${['#f55a31','#c4c5c9','#60ded9','#ffbe35','#6575eb','#ec5183','#434653','#faf8ed'].map(p=>`<button aria-label="Paint ${p}" class=swatch style="background:${p};outline:${c.paint===p?'3px solid white':'none'}" onclick="current().paint='${p}';render()"></button>`).join('')}</div>${btn('Wheels • '+['Alloy','Bronze','Graphite'][c.rim],'current().rim=(current().rim+1)%3;render()')}${btn(c.stripe?'Remove side stripe':'Add side stripe','current().stripe^=1;render()')}</div><div class=card><b>Performance • Stage ${c.power}/5</b><p>Each stage adds 24 HP. Stage 3 also fits a rear wing.</p>${btn(c.power===5?'Fully tuned':'Upgrade • '+money(500*(1+c.power)),'if(pay(500*(1+current().power))){current().power++;render()}','primary',c.power===5)}</div></div>`,
 circuit][n]()
+if(decorating)bindFloor()
 tick()
 }
-function buy(i){if(!s.owned[i]){if(!pay(cars[i][2]))return;s.owned[i]=fresh(i)}s.selected=i;render(0)}
+function buy(i){if(!s.owned[i]){if(!pay(cars[i][2]))return;s.owned[i]=fresh(i)}selectRide(i)}
 function earn(amount,xp){
  const before=level()
  s.cash+=amount;s.xp+=xp
