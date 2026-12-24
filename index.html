@@ -26,7 +26,22 @@ body{background:#0d1019}header{background:#121623;padding-block:14px}#cash,#leve
 #scene #room{touch-action:none;cursor:grab;background:radial-gradient(ellipse,#354562,#141925);margin:auto;width:100%;max-height:48vh}#room:active{cursor:grabbing}#room *{user-select:none}#scene:has(#room)+nav{display:none}#room [data-item]:hover{filter:brightness(1.15)}
 .lens{display:flex;position:absolute;left:8px;top:6px;z-index:1;gap:3px}.lens button{font-size:12px;padding:8px;background:#131a2dee;color:#afbad0}.lens .chosen{color:#ffbf61;box-shadow:inset 0 0 0 1px #ffbf61}#scene{position:relative}
 @media(max-width:650px){.lens{position:static;padding:5px 10px 0;justify-content:center}.lens button{padding:7px 15px}}
+/* 3D view: a live canvas sits behind the tappable overlay */
+.stage{position:relative;width:100%;max-height:65vh;margin:auto;overflow:hidden}.live3d{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#scene .stage #iso,#scene .stage #room{position:absolute;inset:0;width:100%;height:100%;max-height:none;margin:0;background:none}
+.stage.hero{aspect-ratio:2.1;max-height:52vh;cursor:grab;touch-action:pan-y;background:#0b0e17;border-radius:0 0 14px 14px}.stage.hero:active{cursor:grabbing}
+.stage.hero:after{content:'Drag to spin';position:absolute;right:12px;bottom:10px;font:700 12px system-ui;color:#dfe6f5;background:#0b0e17b0;padding:5px 10px;border-radius:20px;pointer-events:none}
+canvas[data-still]{display:block;width:100%;opacity:0;transition:opacity .25s}canvas[data-still].ready{opacity:1}
+.shot{display:block;position:relative;width:100%;aspect-ratio:var(--r,1.8);margin:auto}.shot>canvas{position:absolute;inset:0;height:100%}
+.card>.shot{background:radial-gradient(ellipse at 50% 62%,#7f93bb3d,transparent 66%);border-radius:10px}.card>.shot.gear{max-width:170px}.crewShot{width:104px;flex:none}
+.ride{position:relative;aspect-ratio:2.25}.ride canvas{position:absolute;inset:0;height:100%;transition:none}.ride .rotor{inset:auto;width:var(--w);height:auto;aspect-ratio:1;left:var(--x);bottom:var(--y);will-change:transform}
+@media(max-width:600px){.stage.hero{aspect-ratio:1.62}}
+#rail{background:repeating-linear-gradient(90deg,#8d95aa 0 .25%,transparent .25% 5%),linear-gradient(#dfe5f0,#77809a 38%,#3c4360 40%,#99a2b8 62%,#4a516c)!important;border-block:0!important;box-shadow:0 5px 9px #0b0c1c88}
+#course{background:linear-gradient(#2b2560,#8f4f86 12%,#f0808a 21%,#ffb677 25%,#23243a 26%,#33354b 30%,#3b3d54 59%,#2c2e44 60%,#383a51 66%,#2a2c41 95%,#c9ced9 95.2%,#c9ced9 96%,#111526 96.4%)!important}
+#course:after{content:'';position:absolute;inset:27% 0 4%;z-index:0;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55 .8' numOctaves='3'/%3E%3CfeColorMatrix values='0 0 0 0 .75 0 0 0 0 .75 0 0 0 0 .85 0 0 0 1.5 -.55'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.2'/%3E%3C/svg%3E"),radial-gradient(ellipse at 74% 0,#ffb47a45,transparent 60%);background-position:var(--road,0px) 0,0 0;pointer-events:none}#course .runner,#strips,#finish{z-index:1}
+.runner .ride:after{content:'';position:absolute;left:94.5%;bottom:4%;width:70%;height:40%;background:radial-gradient(ellipse at 0 55%,#fff3cf8c,#ffedc026 45%,transparent 70%);clip-path:polygon(0 42%,100% 0,100% 100%,0 66%);filter:blur(3px);pointer-events:none}
 </style>
+<script src="engine.js"></script><script src="cars3d.js"></script><script src="crew3d.js"></script><script src="scene3d.js"></script>
 <header><strong><i>///</i> SHIFTWORKS</strong><div id=level></div><b id=cash class=gold></b></header><div id=scene></div><nav></nav><main></main><footer><span id=status>Solo • Saved on this device</span><button onclick="backup()">Export save</button><button onclick="fileInput.click()">Load save</button><input type=file hidden id=fileInput accept=".json"></footer><div id=notice role=status></div>
 <dialog id=assist></dialog><script>let assisting=null
 function assist(k){
@@ -57,6 +72,11 @@ function stopAssist(){
  render()
 }
 
+// True when the 3D view is running. Otherwise every screen falls back to the original SVG artwork.
+let live3d=false
+try{live3d=typeof SW==='object'&&!!SW.start&&SW.start()}catch(e){console.warn(e)}
+if(live3d)SW.onlost=()=>{live3d=false;SW.hide();if(!racing)render()}
+const shot=(key,ratio,cls='')=>`<span class="shot ${cls}" style="--r:${ratio}"><canvas data-still="${key}" data-ratio="${ratio}"></canvas></span>`
 const $=s=>document.querySelector(s),repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),money=n=>'$'+n.toLocaleString('en-US')
 const cars=[['Apex S2',155,0,'#f55a31',0],['Metro RS',186,1900,'#56cdc2',1],['Rook V8',235,3500,'#ecd066',2],['Summit XR',270,5500,'#7d91ea',3],['Vela GT',315,7900,'#f1efde',4],['Strata R',400,12500,'#d53e68',5]]
 const shapes=['Coupe','Hatch','Muscle','SUV','GT','Sport','Pickup','Wagon','Van','Roadster','Rally','Sedan','Pickup','Off-road','Muscle','Wagon','Supercar','Prototype']
@@ -124,6 +144,11 @@ function toast(m){clearTimeout(timer);$('#notice').textContent=m;timer=setTimeou
 function pay(n){if(n>s.cash){toast('Earn '+money(n-s.cash)+' more in Jobs');return false}s.cash-=n;return true}
 let serial=0
 function car(i,c=fresh(i),moving=false){
+if(live3d){
+ const k=SW.carKey(i,c);if(!moving)return shot('car|'+k,1.95)
+ const q=SW.carSpec[i],r=q.r*.86*1.95
+ return `<div class=ride><canvas data-still="side|${k}" data-ratio=2.25></canvas>${q.ax.map(x=>`<canvas class=rotor data-still="rim|${k}" data-ratio=1 style="--w:${2*r/3.6}%;--x:${(180+x*1.95-r)/3.6}%;--y:${(16+q.r*1.95-r)/1.6}%"></canvas>`).join('')}</div>`
+}
 const id='auto'+(++serial),url=k=>'url(#'+id+k+')',p=c.paint,r=c.rim
 const [a,b,y,z,nose]=profiles[i]
 let body=`M12 118L16 ${z+12} Q17 ${z+5} 39 ${z+4} Q${a-12} ${y+3} ${a+11} ${y} Q${b-18} ${y-4} ${b} ${y+2} Q${b+14} ${y+6} 261 ${nose-8} Q333 ${nose-4} 341 ${nose+10} L348 111 345 120 350 128 319 131 H38 L10 124Z`
@@ -168,6 +193,7 @@ ${[2,5,10,17].includes(i)||c.power>=3?`<path d="M32 ${z+8}l-9 -15H6v-6h59v5H35l9
 ${[76,277].map(x=>`<g transform="translate(${x} 114)"><circle r="35" fill="#0a0a13" stroke="#252333" stroke-width="2"/><circle r="31" fill="none" stroke="#212030" stroke-dasharray="5 2"/><circle r="25" fill="#0e101b" stroke="${url('metal')}" stroke-width="2.5"/><circle r="18" fill="#383b48" stroke="#686b78"/><circle r="15" stroke="#141520" stroke-dasharray="1 4" fill="none" stroke-width="2"/><rect x="10" y="-9" width="8" height="18" rx="3" fill="#ff452d"/><g class="rotor">${repeat(spokes,k=>`<path transform="rotate(${k*360/spokes})" fill="${metal}" stroke="#111421" stroke-width=".65" d="M-3 0L-5 -22H${r?-1:3}L4 -5Z"/>`)}<circle r="6.5" fill="#222331" stroke="${metal}" stroke-width="2"/>${repeat(5,k=>`<circle transform="rotate(${72*k})" cy="-4" r=".9" fill="#eee"/>`)}</g></g>`).join('')}</svg>`
 }
 function garage(){
+if(live3d)return '<div class="stage hero" role="img" aria-label="Your car in the workshop"></div>'
 let color=['#ff9863','#44efe1','#c78afa'][s.theme]
 const hero=car(s.selected,current()).replace('<svg ','<svg width="960" height="427" ')
 return `<svg viewBox="0 0 960 400">
@@ -344,6 +370,10 @@ function loadRoom(){
  s.show=Array.isArray(s.show)?[...new Set(s.show.filter(i=>Number.isInteger(i)&&s.owned[i]))]:[]
 }
 function room(){
+ if(live3d)return s.items.map((f,i)=>[i===chosen&&preview?preview:f,i]).filter(([f])=>!f.stored).sort(([a],[b])=>a.x+a.y-b.x-b.y).map(([f,i])=>{
+  const [w,h]=dims(f),color=fits(f,s.items,i)?'#79ffda':'#ff5e66',on=chosen===i,z=SW.TALL[f.t]*1.2247
+  return group(f.x,f.y,1,`<g data-item="${i}">${poly([[0,0,z],[w,0,z],[w,0,0],[w,h,0],[0,h,0],[0,h,z]],'transparent')}${on?tile(-3,-3,w+6,h+6,0,color+'33',color,3):''}</g>`)
+ }).join('')
  let floor=repeat(14,m=>repeat(7,k=>{
   const left=k*80-(m%2)*40,x=Math.max(0,left),w=Math.min(480,left+80)-x
   if(w<=0)return ''
@@ -371,9 +401,10 @@ function decorate(on){
  decorating=on;chosen=-1;preview=drag=null;render(0)
 }
 function drawRoom(){
- return `<svg id="room" viewBox="-220 -85 730 455"><g id="floor">${room()}</g></svg>`
+ const svg=`<svg id="room" viewBox="-220 -85 730 455"><g id="floor">${room()}</g></svg>`
+ return live3d?`<div class=stage style="aspect-ratio:730/455;max-height:48vh">${svg}</div>`:svg
 }
-function redrawRoom(){if($('#floor'))$('#floor').innerHTML=room()}
+function redrawRoom(){if($('#floor'))$('#floor').innerHTML=room();if(live3d)SW.touch()}
 function addFurniture(t){
  if(s.items.length>=40)return toast('Storage full • 40 items')
  if(!pay(catalog[t][1]))return
@@ -396,7 +427,7 @@ function decorMenu(){
  <p>Drag furniture or select a piece and tap the floor. Red means the space is blocked. Items in storage stay yours.</p>
  <div class="row wrap"><b>${f?catalog[f.t][0]:'Choose a piece'}</b>${f?btn('Rotate',"editItem('rotate')")+btn(f.stored?'Cancel':'Store',"editItem('store')"):''}</div>
  <div class="filters row wrap">${s.items.map((a,i)=>btn(catalog[a.t][0]+(a.stored?' · stored':''),'chosen='+i+';render()',chosen===i?'active':'')).join('')}</div>
- <h2>Furniture shop</h2><div class="decorGrid">${catalog.map(([name,price],i)=>`<article class=card><svg viewBox="-100 -88 175 174">${furnishing(i)}</svg><b>${name}</b>${btn('Buy '+money(price),'addFurniture('+i+')')}</article>`).join('')}</div>`
+ <h2>Furniture shop</h2><div class="decorGrid">${catalog.map(([name,price],i)=>`<article class=card>${live3d?shot('furn|'+i,1.15):`<svg viewBox="-100 -88 175 174">${furnishing(i)}</svg>`}<b>${name}</b>${btn('Buy '+money(price),'addFurniture('+i+')')}</article>`).join('')}</div>`
 }
 function bindFloor(){
  const svg=$('#room')
@@ -472,11 +503,37 @@ function activeTech(k){
  </g></g></g>`
 }
 let arriving=-1
+const lensBar=()=>`<div class="lens">${['All','Bays','Gallery'].map(v=>btn(v,"camera='"+v+"';render()",camera===v?'chosen':'')).join('')}</div>`
+const lensBox=depth=>camera==='Bays'?[0,0,1040,700]:camera==='Gallery'?[-depth,270,550+depth,430+depth/2]:[-depth,0,1040+depth,700+depth/2]
+const galleryAt=k=>[130+220*(k%2),760+160*(k>>1)]
+const displayCars=()=>[...new Set([s.selected,...s.show,...Object.keys(s.owned).map(Number)])]
+function workshop3d(accent,display,depth,zone){
+ const box=lensBox(depth)
+ return lensBar()+`<div class=stage style="aspect-ratio:${box[2]}/${box[3]}"><svg id="iso" viewBox="${box.join(' ')}" xmlns="http://www.w3.org/2000/svg"><g transform="translate(520 170)">
+ ${repeat(3,k=>{const v=88+k*148;return (display[k]==null?group(150,v,0,label(0,8,'+',38,'#c5d5ea')):'')
+ +zone(150,v,display[k]==null?'render(2)':k?'selectRide('+display[k]+')':'render(3)',display[k]==null?'Shop':k?'Drive':'Tune')
+ +zone(367,v,'bayOpen('+k+')',k>=s.bays.length?'Expand':s.bays[k]?s.bays[k].end<=Date.now()?'Collect':'Busy':'Jobs',true)})}
+ ${repeat(2*s.wing,k=>{const [u,v]=galleryAt(k),i=display[k+3];return (i==null?group(u,v,1,label(0,8,'+',36)):'')+zone(u,v,i==null?'render(2)':'selectRide('+i+')',i==null?'Shop':'Drive')})}
+ ${panel===1?repeat(4,k=>group(18,slots[k]+31,70,`<g class="hot" onclick="slot=${k};render()">${rect(-32,-22,64,44,slot===k?accent:'#19233b',13)}${label(0,8,'0'+(k+1),24,slot===k?'#111a28':'#fff')}</g>`)):''}
+ </g></svg></div>`
+}
+const accents=()=>['#ffac53','#4ce9d6','#bb95ff'][s.theme]
+// Describe the current save to the 3D view
+function show3d(){
+ const el=$('#scene .stage');if(!live3d||!el)return live3d&&SW.hide()
+ const base={accent:accents(),theme:s.theme,wing:s.wing,layout:s.layout}
+ if(el.classList.contains('hero'))return SW.show(el,{...base,mode:'hero',hero:{i:s.selected,c:{...current()},at:[214,0,192],yaw:.05}})
+ if(decorating)return SW.show(el,{...base,mode:'room',items:()=>s.items.map((f,i)=>i===chosen&&preview?preview:f).filter(f=>!f.stored)},[-220,-85,730,455])
+ const display=displayCars(),now=Date.now(),cars3=[]
+ display.forEach((i,k)=>{if(k<3)cars3.push({i,c:{...s.owned[i]},x:150,z:88+148*k});else if(k-3<2*s.wing){const [x,z]=galleryAt(k-3);cars3.push({i,c:{...s.owned[i]},x,z,y:4})}})
+ SW.show(el,{...base,mode:'garage',cars:cars3,items:s.items.filter(f=>!f.stored).map(f=>({...f})),bays:[0,1,2].map(k=>k>=s.bays.length?null:{staff:s.staff[k],arriving:arriving===k,job:s.bays[k]&&{key:[s.bays[k].id,s.bays[k].car,s.bays[k].client,s.finished[k]].join('-'),id:s.bays[k].id,car:s.bays[k].car,c:fresh(s.bays[k].car),lift:s.bays[k].id>0,working:s.bays[k].end>now}})},lensBox(200+160*s.wing))
+}
 function workshop(){
  const accent=['#ffac53','#4ce9d6','#bb95ff'][s.theme],display=[...new Set([s.selected,...s.show,...Object.keys(s.owned).map(Number)])],depth=200+160*s.wing
  const targetZone=(u,v,action,text,service=false)=>group(u,v,4,`<g class="hot" role="button" tabindex="0" aria-label="${text}" onclick="${action}" onkeydown="if(event.key==='Enter')this.onclick()">
  ${tile(-94,-55,188,110,0,'transparent')}
- ${service?group(103,0,0,(arriving===Math.round((v-88)/148)?'<animate attributeName="opacity" values="0;0;1" dur="1s"/>':'')+rect(-27,-16,54,32,text==='Collect'?'#6bf6bc':'#19233b',12)+label(0,7,text==='Collect'?'$':text==='Busy'?'•••':text==='Expand'?'+':'01'.replace('1',String(Math.round((v-88)/148)+1)),21,text==='Collect'?'#152130':accent)):''}</g>`)
+ ${service?group(live3d?0:103,0,live3d?(text==='Expand'?16:112):0,(arriving===Math.round((v-88)/148)?'<animate attributeName="opacity" values="0;0;1" dur="1s"/>':'')+rect(-27,-16,54,32,text==='Collect'?'#6bf6bc':'#19233b',12)+label(0,7,text==='Collect'?'$':text==='Busy'?'•••':text==='Expand'?'+':'01'.replace('1',String(Math.round((v-88)/148)+1)),21,text==='Collect'?'#152130':accent)):''}</g>`)
+ if(live3d)return workshop3d(accent,display,depth,targetZone)
  return `<div class="lens">${['All','Bays','Gallery'].map(v=>btn(v,"camera='"+v+"';render()",camera===v?'chosen':'')).join('')}</div><svg id="iso" viewBox="${camera==='Bays'?'0 0 1040 700':camera==='Gallery'?`-${depth} 270 ${550+depth} ${430+depth/2}`:`-${depth} 0 ${1040+depth} ${700+depth/2}`}" xmlns="http://www.w3.org/2000/svg">
  ${materials(accent)}<defs>
  <linearGradient id="sky2" x2="0" y2="1"><stop stop-color="#695388"/><stop offset=".67" stop-color="${accent}"/><stop offset="1" stop-color="#ffe9b2"/></linearGradient>
@@ -586,8 +643,8 @@ function home(){
  ${btn('Arrange lounge','decorate(true)','primary')}
  ${s.wing<2?btn('Add two display spaces • '+money(3500+3500*s.wing),'expandDisplay()'):'Gallery fully expanded'}</div><h2>Fit out your shop</h2><p>Choose a spot along the left wall, starting from the back corner. Move equipment for free. Bonuses apply to new jobs.</p><div class="row sub">${s.layout.map((i,k)=>btn('0'+(k+1),'slot='+k+';render()',slot===k?'chosen':'')).join('')}</div>
  <div class="row wrap"><b>Lighting</b>${['Sunset','Mint','Violet'].map((a,j)=>btn(a,'s.theme='+j+';render()',s.theme===j?'active':'')).join('')}</div>
- <div class=grid>${gear.map(([name,cost,desc],i)=>`<article class=card><svg viewBox="-90 -70 150 145" style="height:94px">${prop(i)}</svg><b>${name}</b><p>${desc}</p>${btn(s.layout[slot]===i?'Installed':!s.gear[i]?'Install • '+money(cost):i&&s.layout.includes(i)?'Swap spots':'Place here','install('+i+')','',s.layout[slot]===i)}</article>`).join('')}</div>`
- if(panel===2)return intro+`<h2>Service crew</h2><p>Each bay starts with a rookie. Hire a faster specialist between jobs. One-time cost, no wages.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${s.finished[k]} JOBS</small><div class=row><h2>${team[s.staff[k]]}</h2><svg viewBox="-33 -62 62 70" style="width:70px">${mechanic(k,!!b)}</svg></div><p>${s.staff[k]*10}% less service time</p>${btn(s.staff[k]===3?'Master mechanic':b?'Finish job first':'Hire '+team[s.staff[k]+1]+' • '+money(750*(1+s.staff[k])),'train('+k+')','primary',!!b||s.staff[k]===3)}</article>`).join('')}</div>`+expansion()
+ <div class=grid>${gear.map(([name,cost,desc],i)=>`<article class=card>${live3d?shot('prop|'+i,1.3,'gear'):`<svg viewBox="-90 -70 150 145" style="height:94px">${prop(i)}</svg>`}<b>${name}</b><p>${desc}</p>${btn(s.layout[slot]===i?'Installed':!s.gear[i]?'Install • '+money(cost):i&&s.layout.includes(i)?'Swap spots':'Place here','install('+i+')','',s.layout[slot]===i)}</article>`).join('')}</div>`
+ if(panel===2)return intro+`<h2>Service crew</h2><p>Each bay starts with a rookie. Hire a faster specialist between jobs. One-time cost, no wages.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${s.finished[k]} JOBS</small><div class=row><h2>${team[s.staff[k]]}</h2>${live3d?`<div class=crewShot>${shot('crew|'+s.staff[k]+'|'+(b?1:0),.95)}</div>`:`<svg viewBox="-33 -62 62 70" style="width:70px">${mechanic(k,!!b)}</svg>`}</div><p>${s.staff[k]*10}% less service time</p>${btn(s.staff[k]===3?'Master mechanic':b?'Finish job first':'Hire '+team[s.staff[k]+1]+' • '+money(750*(1+s.staff[k])),'train('+k+')','primary',!!b||s.staff[k]===3)}</article>`).join('')}</div>`+expansion()
  if(panel===3)return intro+`<div class=row><h2>Collection</h2><small>${Object.keys(s.owned).length} / ${cars.length} OWNED</small></div><div class=grid>${Object.entries(s.owned).map(([i,c])=>`<article class=card>${car(+i,c)}${btn(cars[i][0]+(+i===s.selected?' • Active':''),'selectRide('+i+')',+i===s.selected?'active':'')}</article>`).join('')}</div>`+btn('Browse showroom','render(2)')
  return intro+`<div class=row><div><small>CHICAGO • ${hp()} HP • ${s.wins} WINS</small><h1>${cars[s.selected][0]}</h1></div>${btn('Find work','render(1)','primary')}</div>
  <p>Tap a car or lift. Open Build to furnish your lounge and expand.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${team[s.staff[k]].toUpperCase()}</small>${b?ticket(k):btn('Choose a job','bayOpen('+k+')')}</article>`).join('')}</div>
@@ -609,7 +666,7 @@ function tick(){
  })
  if(tab===0&&!decorating){
  const done=s.bays.map(b=>b&&b.end<=Date.now()?1:0).join('')
- if($('#scene').dataset.done!==done){$('#scene').dataset.done=done;$('#scene').innerHTML=workshop()}
+ if($('#scene').dataset.done!==done){$('#scene').dataset.done=done;$('#scene').innerHTML=workshop();show3d()}
  const action=$('main>.row>.primary')
  if(panel===0&&action)action.textContent=ready?'Collect pay':s.bays.every(Boolean)?'View jobs':'Find work'
  }
@@ -621,6 +678,7 @@ if(tab!==n||n===0)window.scrollTo(0,0)
 
 if(tab!==n||n!==0){panel=0;decorating=false;chosen=-1;drag=preview=null}tab=n;migrate();save();hud()
 $('#scene').innerHTML=n===0?(decorating?drawRoom():workshop()):n===3?garage():''
+if(live3d)show3d()
 $('nav').innerHTML=['Garage','Jobs','Shop','Tuning','Race'].map((a,i)=>btn(a,'render('+i+')',i===n?'active':'',racing)).join('')
 let c=current(),i=s.selected
 $('main').innerHTML=[home,board,
@@ -660,7 +718,7 @@ function race(j){
 racing=true;render(4)
 $('main').innerHTML=`<div class=row><div><small>RIVAL • ${target(j).toFixed(2)}s</small><h2>${names[j]}</h2></div><b id=clock>0.00s</b></div>
 <div id=course><div id=skyline>${city().repeat(2)}</div><div id=rail></div><div id=strips></div><div id=finish></div>
-<div class="runner opponent">${car(rival[j])}</div><div class="runner player">${car(s.selected,current())}</div></div>
+<div class="runner opponent">${car(rival[j],undefined,true)}</div><div class="runner player">${car(s.selected,current(),true)}</div></div>
 <div class=row><small id=gear>YOU • LOWER LANE</small><div id=dots>${'<em></em>'.repeat(4)}</div></div>
 <div class=meter><div id=needle></div></div><p id=feedback aria-live=polite>Tap or press Space in the green zone to shift.</p>
 <button class=primary id=shift>Launch</button><div id=again>${btn('Back to races','racing=false;render(4)')}</div>`
@@ -701,6 +759,7 @@ function frame(now){
  sky.style.transform='translateX('+(-scroll*.18)+'%)'
  lines.style.transform='translateX('+(-scroll%20)+'%)'
  rail.style.transform='translateX('+(-scroll%10)+'%)'
+ if(live3d)$('#course').style.setProperty('--road',(-scroll*.02*$('#course').clientWidth)+'px')
  flag.style.left=(40.9+(1-camera)*166)+'%'
  ;[other,progress].forEach((d,k)=>{
  let node=k?me:ai
@@ -713,7 +772,7 @@ function frame(now){
   }
  }
  node.style.transform='translateX('+(x/.38)+'%)'
- wheels[k].forEach(w=>w.setAttribute('transform','rotate('+(d*1960)+')'))
+ wheels[k].forEach(w=>w.style.transform='rotate('+(d*1960)+'deg)')
  })
  clock.textContent=Math.min(elapsed,time).toFixed(2)+'s'
  if(elapsed<Math.max(finish,time))return requestAnimationFrame(frame)
