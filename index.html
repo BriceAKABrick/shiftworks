@@ -19,9 +19,40 @@ body{background:#0d1019}header{background:#121623;padding-block:14px}#cash,#leve
 .runner.winner:before{content:'1st';background:#ffbf55;color:#181426;font-weight:900;font-size:clamp(11px,2.5vw,18px);padding:2px 7px;border-radius:5px;position:absolute;left:-18%;top:40%}
 .runner.winner{filter:drop-shadow(0 0 5px #f4bf5077)}
 #feedback{font-variant-numeric:tabular-nums}
+#scene:has(#iso){background:radial-gradient(ellipse,#39475e,#111725 72%)}#scene #iso{margin:auto;width:100%;max-height:65vh}#iso .hot{cursor:pointer}#iso .hot:hover{filter:brightness(1.22)}.sub{margin-bottom:16px;padding:4px;border-radius:12px;background:#191f2d;gap:2px}.sub button{background:none;flex:1;font-size:14px;color:#acbad1;padding:10px 4px}.sub button.chosen{background:#343d53;color:#ffca79}.card button .row+.row{margin-top:6px}#scene:has(#iso)+nav{position:sticky;top:0;z-index:2}#iso text{user-select:none}
+@media(max-width:600px){.sub button{font-size:13px}#scene #iso{width:102%;margin-left:-1%}#iso .hot{stroke-width:1}#iso .hot text{font-size:21px}}
+#assist{background:#1d2536;color:white;border:1px solid #56607a;width:min(90vw,400px);border-radius:18px;padding:22px}#assist::backdrop{background:#090e1ac9}#assist button{margin:6px 6px 0 0}#pointer{position:absolute;top:-4px;height:36px;width:5px;background:white;box-shadow:0 0 7px #000}#iso .hot:hover>polygon,#iso .hot:focus>polygon{stroke:#ffcc79;stroke-width:3;fill:#ffffff0a}#iso .hot:focus{outline:none}#iso{touch-action:manipulation}
 </style>
 <header><strong><i>///</i> SHIFTWORKS</strong><div id=level></div><b id=cash class=gold></b></header><div id=scene></div><nav></nav><main></main><footer><span id=status>Solo • Saved on this device</span><button onclick="backup()">Export save</button><button onclick="fileInput.click()">Load save</button><input type=file hidden id=fileInput accept=".json"></footer><div id=notice role=status></div>
-<script>
+<dialog id=assist></dialog><script>let assisting=null
+function assist(k){
+ const b=s.bays[k]
+ if(!b||b.helped||b.end<=Date.now())return
+ assisting={b,k,start:performance.now(),value:0}
+ const d=$('#assist')
+ d.innerHTML=`<small>QUICK SERVICE • BAY 0${k+1}</small><h2>Torque check</h2><p>Stop the pointer in green to cut 25% of the original time and earn $75 extra on collection. One attempt per job.</p><div class=meter><div id=pointer></div></div>${btn('Stop pointer','stopAssist()','primary')}${btn('Cancel',"$('#assist').close()")}`
+ d.showModal()
+ function move(now){
+ if(!d.open||!assisting)return
+ if(Date.now()>=b.end){d.close();toast('Job already complete');return}
+ assisting.value=1-Math.abs(((now-assisting.start)/1100)%2-1)
+ $('#pointer').style.left=100*assisting.value+'%'
+ requestAnimationFrame(move)
+ }
+ requestAnimationFrame(move)
+}
+function stopAssist(){
+ if(!assisting)return
+ const {b,k,value}=assisting
+ $('#assist').close();assisting=null
+ if(b!==s.bays[k]||b.helped||b.end<=Date.now())return
+ b.helped=true
+ if(value>=.64&&value<=.83){
+ b.end-=b.duration*250;b.fee+=75;toast('Perfect torque • $75 added')
+ }else toast('Missed • Regular service continues')
+ render()
+}
+
 const $=s=>document.querySelector(s),repeat=(n,f)=>Array.from({length:n},(_,i)=>f(i)).join(''),money=n=>'$'+n.toLocaleString('en-US')
 const cars=[['Apex S2',155,0,'#f55a31',0],['Metro RS',186,1900,'#56cdc2',1],['Rook V8',235,3500,'#ecd066',2],['Summit XR',270,5500,'#7d91ea',3],['Vela GT',315,7900,'#f1efde',4],['Strata R',400,12500,'#d53e68',5]]
 const jobs=[['Detail & wax',12,240,20],['Brake service',45,620,45],['Engine rebuild',180,1650,100]]
@@ -112,32 +143,217 @@ function hud(){
 $('#level').innerHTML='LV '+level()+' <progress max=100 value='+s.xp%100+'></progress>';$('#cash').textContent=money(s.cash)
 $('#level').title=(100-s.xp%100)+' XP to next level'
 }
+// Local floor coordinates in the two axes of the workshop
+const xy=(u,v,h=0)=>[u-v,(u+v)*.5-h]
+const poly=(points,fill,line='none',w=1)=>`<polygon points="${points.map(a=>xy(...a).join(',')).join(' ')}" fill="${fill}" stroke="${line}" stroke-width="${w}" stroke-linejoin="round"/>`
+const tile=(u,v,l,d,z,col,line,w)=>poly([[u,v,z],[u+l,v,z],[u+l,v+d,z],[u,v+d,z]],col,line,w)
+const group=(u,v,z,body)=>`<g transform="translate(${xy(u,v,z).join(' ')})">${body}</g>`
+const box=(u,v,l,d,z,h,col,shade='#0004')=>group(u,v,z,
+ tile(0,0,l,d,h,col)+poly([[l,0,0],[l,d,0],[l,d,h],[l,0,h]],col)+poly([[0,d,0],[l,d,0],[l,d,h],[0,d,h]],col)+
+ poly([[0,d,0],[l,d,0],[l,d,h],[0,d,h]],shade)+poly([[l,0,0],[l,d,0],[l,d,h],[l,0,h]],'#0002'))
+const side=(u,v,z,dir,body)=>group(u,v,z,`<g transform="matrix(${dir} .5 0 1 0 0)">${body}</g>`)
+const rect=(x,y,w,h,c,r=0)=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${c}"/>`
+const label=(x,y,t,size=12,col='#fff')=>`<text x="${x}" y="${y}" font-size="${size}" text-anchor="middle" font-weight="900" fill="${col}">${t}</text>`
+function model(i,c){
+ const paint=c.paint,metal=['#dde9f2','#edb967','#788199'][c.rim],high=[0,9,0,16,-4,-2][i],roof=62+high,start=[49,25,48,20,61,51][i],end=[94,90,89,91,98,86][i],nose=[35,36,39,44,31,32][i]
+ const face=(a,color)=>poly(a,color,'#121626',1.15)
+ const tyre=x=>side(x,40,16,1,`<circle r="17" fill="#0b0e19" stroke="#292f40" stroke-width="2"/><circle r="11.5" fill="#141925" stroke="${metal}" stroke-width="2"/>${repeat(5+c.rim*2,k=>`<path transform="rotate(${k*360/(5+c.rim*2)})" d="M-2 1L-1 -11H3L1 1" fill="${metal}"/>`)}<circle r="3" fill="#39445b"/>`)
+ return group(-82,-37,0,
+ tile(-3,-4,172,84,0,'#06091c77')+tile(3,0,161,78,1,'#06091999')+
+ box(121,1,24,12,0,22,'#101321')+box(4,2,155,70,9,24,paint)+
+ face([[0,74,12],[0,74,34],[start-26,74,39],[122,74,nose+3],[162,74,nose-3],[164,74,12]],paint)+
+ face([[0,0,34],[0,74,34],[start-26,74,39],[start-26,0,39]],paint)+
+ face([[start-26,0,39],[start-26,74,39],[start,67,roof],[start,7,roof]],'#25324c')+
+ face([[start-26,74,39],[start,67,roof],[end,67,roof],[124,74,nose+3]],paint)+
+ face([[start-17,74,41],[start+3,68,roof-3],[end-2,68,roof-3],[114,74,nose+6]],'url(#glass)')+
+ poly([[start+15,74,40],[start+20,74,40],[start+22,68,roof-3],[start+18,68,roof-3]],'#101626')+
+ face([[start,7,roof],[start,67,roof],[end,67,roof],[end,7,roof]],paint)+
+ tile(start+2,9,end-start-4,55,roof+.2,'#fff2')+
+ face([[end,7,roof],[end,67,roof],[124,74,nose+3],[124,0,nose+3]],'url(#glass)')+
+ poly([[end+2,12,roof],[end+2,22,roof],[123,46,nose+4],[123,26,nose+4]],'#fff3')+
+ face([[124,0,nose+3],[124,74,nose+3],[162,74,nose-3],[162,0,nose-3]],paint)+
+ poly([[126,6,nose+3],[127,19,nose+3],[159,13,nose-2]],'#fff6')+
+ face([[162,0,nose-3],[162,74,nose-3],[164,74,12],[164,0,12]],paint)+
+ side(163,0,0,-1,rect(3,-nose+6,68,9,'#161c2f',3)+rect(5,-nose+7,17,5,'#fffbd8',2)+rect(52,-nose+7,17,5,'#fffbd8',2)+rect(14,-18,46,6,'#101222',2)+rect(28,-20,18,6,'#e7e3cd'))+
+ side(0,74,0,1,rect(0,-34,161,22,'#14103542')+rect(2,-35,151,1.6,'#fff8')+rect(2,-31,10,5,'#ff505e')+rect(55,-32,10,2,'#1d2032')+rect(50,-14,62,5,'#111525')+rect(108,-41,12,6,'#192136',3)+(c.stripe?rect(2,-24,154,4,'#fff'):''))+
+ group(0,35,0,tyre(31)+tyre(132))+
+ (c.power>=3||i===5||i===2?box(8,8,3,4,35,12,'#151524')+box(8,62,3,4,35,12,'#151524')+box(1,-2,12,78,47,3,'#252938'):''))
+}
+function mechanic(k,working,walk=false){
+ let coat=['#ff9746','#3ed4bc','#ab99ff','#fd627c'][s.staff[k]],skin=['#ffbc86','#ab624b','#e5a46d','#754537'][s.staff[k]]
+ const swing=(x,y,angle)=>`<animateTransform attributeName="transform" type="rotate" values="0 ${x} ${y};${angle} ${x} ${y};0 ${x} ${y}" dur="${working?'.65':'2.8'}s" repeatCount="indefinite"/>`
+ return `<ellipse rx="15" ry="6" fill="#09132977"/>${[-1,1].map(n=>'<g>'+(walk?`<animateTransform attributeName="transform" type="translate" values="0 0;${n*3} ${n*1.5-2};0 0;${-n*3} ${-n*1.5-2};0 0" begin="0.55s" dur=".48s" repeatCount="3"/>`:'')+rect(6*n-4,-17,8,17,'#16203a',3)+rect(6*n-5,-5,11,6,'#090f1c',2)+'</g>').join('')}
+ ${rect(-10,-35,20,20,coat,5)}${rect(-10,-21,20,4,'#243149')}${rect(-8,-49,17,17,skin,6)}${rect(-11,-53,22,11,coat,5)}${rect(-15,-45,20,4,'#202a43',2)}${rect(-6,-41,2,3,'#101827')}
+ <g>${swing(-7,-30,working?55:10)}${rect(-21,-31,14,7,coat,3)}${rect(-24,-31,7,7,'#21283e',2)}${rect(-23,-41,3,14,'#bed5df')}${rect(-25,-43,7,5,'#dae1e8',2)}</g>
+ ${rect(6,-33,7,15,coat,3)}${rect(6,-21,7,6,'#182339',2)}`
+}
+const slots=[65,166,275,382]
+function prop(type,pos=0){
+ if(!type&&pos===1)return box(0,0,26,70,0,38,'#55667d')+box(-1,-1,28,72,38,5,'#d4a271')+box(7,8,14,29,43,14,'#ef684a')+box(10,43,9,11,43,19,'#5c95b5')
+ if(!type&&pos===2)return repeat(2,k=>group(18,14+k*38,0,repeat(3+k,n=>`<ellipse cy="${-6-n*10}" rx="22" ry="11" fill="#151a2b" stroke="#333951" stroke-width="3"/><ellipse cy="${-9-n*10}" rx="10" ry="5" fill="#07091a"/>`)))
+ if(!type&&pos===3)return box(3,6,31,33,0,31,'#be8958')+box(3,41,31,34,0,25,'#e1ad70')+box(6,12,24,21,31,15,'#e3b675')
+
+ const red='#f45642',dark='#27334a'
+ if(type===0)return box(0,0,28,76,0,49,red)+box(-2,-2,32,80,49,5,dark)+side(28,0,0,-1,repeat(5,k=>rect(3,-46+9*k,70,7,'#962f33')+rect(13,-46+9*k,50,2,'#efb7a7')))
+ if(type===1)return box(0,0,30,77,0,7,dark)+repeat(3,k=>box(1,1+k*25,26,21,7,36,'#161b2b')+box(2,2+k*25,26,20,23,3,'#464e62'))+box(0,0,29,77,43,5,'#e29343')
+ if(type===2)return box(0,0,32,49,0,78,'#4e85af')+side(32,0,0,-1,rect(4,-73,42,59,'#142637',2)+repeat(3,k=>repeat(4,n=>rect(9+n*9,-69+k*15,6,10,['#fac166','#ff6b5b','#5bbcbf'][k],2)))+rect(12,-20,27,4,'#0d1322'))
+ if(type===3)return box(0,0,28,68,0,40,dark)+box(-1,-1,31,70,40,5,'#d39c6c')+box(7,21,6,30,45,21,'#161a2b')+side(13,21,48,-1,rect(1,-17,28,16,'#55d7d0'))
+ return box(1,0,25,67,0,43,'#374059')+box(-2,-2,33,71,43,6,'#9cacc2')+repeat(4,k=>box(6,6+k*15,11,9,49,16,k%2?red:'#f3be4d'))
+}
+let arriving=-1
+function workshop(){
+ const accent=['#ffac53','#4ce9d6','#bb95ff'][s.theme],display=[s.selected,...Object.keys(s.owned).map(Number).filter(i=>i!==s.selected)]
+ const targetZone=(u,v,action,text,service=false)=>group(u,v,4,`<g class="hot" role="button" tabindex="0" aria-label="${text}" onclick="${action}" onkeydown="if(event.key==='Enter')this.onclick()">
+ ${tile(-94,-55,188,110,0,'transparent')}
+ ${service?group(103,0,0,(arriving===Math.round((v-88)/148)?'<animate attributeName="opacity" values="0;0;1" dur="1s"/>':'')+rect(-27,-16,54,32,text==='Collect'?'#6bf6bc':'#19233b',12)+label(0,7,text==='Collect'?'$':text==='Busy'?'•••':text==='Expand'?'+':'01'.replace('1',String(Math.round((v-88)/148)+1)),21,text==='Collect'?'#152130':accent)):''}</g>`)
+ return `<svg id="iso" viewBox="0 0 1040 700" xmlns="http://www.w3.org/2000/svg">
+ <defs><linearGradient id="glass" x2="0" y2="1"><stop stop-color="#7491ad"/><stop offset="1" stop-color="#131e35"/></linearGradient>
+ <linearGradient id="sky2" x2="0" y2="1"><stop stop-color="#695388"/><stop offset=".67" stop-color="${accent}"/><stop offset="1" stop-color="#ffe9b2"/></linearGradient>
+ <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1" fill="#42506c"/></pattern></defs>
+ ${rect(0,0,1040,700,'url(#dots)')}
+ <g transform="translate(520 170)">
+ ${box(-8,-8,498,498,-22,22,'#303a54')}${box(-8,0,8,490,0,153,'#4e5871')}${box(0,-8,490,8,0,153,'#34435d')}
+ ${repeat(2,k=>side(0,0,0,k?1:-1,rect(0,-148,490,148,k?'#35455e':'#465672')+rect(0,-58,490,58,'#202a42')+rect(0,-62,490,5,accent)+repeat(9,i=>rect(i*60,-147,2,84,'#19263b44'))+rect(0,-152,490,8,'#7d899b')+repeat(3,i=>rect(25+i*163,-134,108,6,'#e3fbff',3))))}
+ ${side(0,0,0,-1,rect(32,-115,420,41,'#172038',6)+'<g transform="translate(240 -85) scale(-1 1)"><text text-anchor="middle" font-size="30" font-weight="950" fill="'+accent+'">SHIFTWORKS</text></g>')}
+ ${side(0,0,0,1,repeat(3,i=>`<g transform="translate(${16+156*i} 0)">${rect(0,-119,138,87,'#182337')}${rect(5,-114,128,77,'url(#sky2)')}${repeat(10,k=>rect(6+12*k,-51-((k*27+i*11)%38),13,14+((k*27+i*11)%38),'#54486a')+rect(9+12*k,-48-((k*27+i*11)%38),3,5,'#ffbd76'))}${rect(5,-86,128,4,'#1e273a')}${rect(63,-116,5,79,'#1e273a')}</g>`))}
+ ${repeat(12,a=>repeat(12,b=>tile(a*40,b*40,40,40,0,['#657285','#606d80','#647186'][(a+b)%3],'#4c596d',1)))}
+ ${repeat(2,n=>repeat(3,k=>{let u=56+n*216,v=29+148*k;return tile(u,v,192,117,1,'#273147','#c6d0d8',2)+tile(u+4,v+4,184,109,1,'#404e64')+repeat(5,i=>tile(u+6+i*8,v+6,4,8,2,n?accent:'#7d93ac'))+tile(u+8,v+109,176,2,2,n?accent:'#7d93ac')}))}
+ ${repeat(4,k=>group(4,slots[k],0,prop(s.layout[k],k)))}
+ ${repeat(3,k=>{
+ const v=88+k*148,i=display[k],b=s.bays[k],working=b&&b.end>Date.now(),lift=working&&b.id>0?17:0
+ let left=i==null?group(150,v,0,label(0,5,'+',34,'#91a6bd')):group(150,v,0,model(i,s.owned[i]))
+ const arrival=arriving===k&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+ const slide=(from,to,dur,begin=0)=>arrival?`<animateTransform attributeName="transform" type="translate" from="${from}" to="${to}" dur="${dur}s" begin="${begin}s" fill="freeze"/>`:''
+ const rising=lift?slide('0 0','0 -17',.7,1.12):''
+ const platform=repeat(2,w=>box(284,v-37+64*w,166,12,0,5,'#223149'))
+ const carried=b?group(367,v,5,'<g>'+slide('98 49','0 0',1.1)+'<g transform="scale(.91)">'+model(b.car,fresh(b.car))+'</g></g>'):''
+ const deck=arrival?'<g>'+rising+platform+carried+'</g>':group(0,0,lift,platform+carried)
+ const technician=group(425,v+54,0,'<g>'+(arrival?slide('-38 -19','-38 -19',.55)+slide('-38 -19','0 0',1.44,.55):'')+mechanic(k,working,arrival)+(working?'<circle cx="-23" cy="-38" r="5" fill="#fff2b0"><animate attributeName="opacity" values="0;0;1;0" dur=".65s" repeatCount="indefinite"/></circle>':'')+'</g>')
+ const right=k>=s.bays.length?group(367,v,0,label(0,8,'+',36,'#ffa760')):
+ box(355,v-55,13,14,0,96,accent)+deck+box(355,v+44,13,14,0,96,accent)+box(355,v+44,13,14,84,8,'#263148')+'<g>'+technician+'</g>'
+ return left+right
+ })}
+ ${repeat(3,k=>targetZone(150,88+148*k,display[k]==null?'render(2)':k?'selectRide('+display[k]+')':'render(3)',display[k]==null?'Shop':k?'Drive':'Tune')+targetZone(367,88+148*k,'bayOpen('+k+')',k>=s.bays.length?'Expand':s.bays[k]?s.bays[k].end<=Date.now()?'Collect':'Busy':'Jobs',true))}
+ ${panel===1?repeat(4,k=>group(18,slots[k]+31,70,`<g class="hot" onclick="slot=${k};render()">${rect(-32,-22,64,44,slot===k?accent:'#19233b',13)}${label(0,8,'0'+(k+1),24,slot===k?'#111a28':'#fff')}</g>`)):''}
+ </g></svg>`
+}
+const team=['Rookie','Maya','Theo','Jules']
+const clients=['Ari','Jada','Diego','Sam','Nina','Ray','Mack','Jo']
+const gear=[['Standard storage',0,'Original workshop furnishings'],['Tire rack',650,'Brake jobs 20% faster'],['Cold drinks',850,'All jobs pay 10% more'],['Diagnostics',1200,'Rebuilds 25% faster'],['Polish station',450,'Detail jobs pay 25% more']]
+let panel=0,slot=0
+function migrate(){
+ const ok=(v,m)=>Number.isInteger(v)&&v>=0&&v<=m
+ if(!Array.isArray(s.layout)||s.layout.length!==4||!s.layout.every(n=>ok(n,4)))s.layout=[0,0,0,0]
+ s.gear=gear.map((_,i)=>i===0||s.layout.includes(i)||s.gear?.[i]===true)
+ s.staff=[0,1,2].map(k=>ok(s.staff?.[k],3)?s.staff[k]:0)
+ s.finished=[0,1,2].map(k=>ok(s.finished?.[k],1e8)?s.finished[k]:0)
+
+ s.bays.forEach((b,k)=>{if(b){
+ if(!ok(b.car,5))b.car=(k+1+b.id)%6
+ if(!ok(b.fee,4000))b.fee=jobs[b.id][2]
+ if(!ok(b.duration,180)||!b.duration)b.duration=jobs[b.id][1]
+ if(!ok(b.client,7))b.client=k
+ }})
+}
+const count=()=>s.finished.reduce((x,y)=>x+y,0)
+function quote(k,id){
+ const has=n=>s.layout.includes(n),client=(count()+k*3+id*5)%8,car=(client+id+k+1)%6
+ let duration=Math.ceil(jobs[id][1]*(1-s.staff[k]*.10)*(has(1)&&id===1?.8:has(3)&&id===2?.75:1))
+ let fee=Math.round(jobs[id][2]*(1+(has(2)?.1:0)+(has(4)&&id===0?.25:0)+Math.min(.2,Math.floor(count()/5)*.02)))
+ return {id,client,car,duration,fee}
+}
+function startJob(k,id){
+ if(k>=s.bays.length||s.bays[k])return
+ let q=quote(k,id)
+ s.bays[k]={...q,end:Date.now()+q.duration*1000}
+ arriving=k;panel=0;render(0);arriving=-1;toast(clients[q.client]+' • '+jobs[id][0]+' started')
+}
+function claim(k){
+ const b=s.bays[k]
+ if(!b||Date.now()<b.end)return
+ const xp=jobs[b.id][3];s.finished[k]++
+ s.bays[k]=null
+ const extra=count()%5===0?500:0
+ const up=earn(b.fee+extra,xp)
+ render();toast('+'+money(b.fee+extra+(up?250:0))+' • '+xp+' XP'+(extra?' • 5-job bonus':'')+(up?' • Level up':''))
+}
+function selectRide(i){s.selected=i;panel=0;render(0)}
+function bayOpen(k){
+ if(s.bays[k]?.end<=Date.now())return claim(k)
+ render(1);document.getElementById('shopBay'+k)?.scrollIntoView({block:'center'})
+}
+function train(k){
+ if(s.staff[k]>=3||s.bays[k]||!pay(750*(1+s.staff[k])))return
+ s.staff[k]++;render();toast(team[s.staff[k]]+' assigned to bay '+(k+1))
+}
+function expand(){
+ if(s.bays.length>=3||!pay(2000*s.bays.length))return
+ s.bays.push(null);panel=0;render(0);toast('Bay '+s.bays.length+' is open')
+}
+function install(i){
+ if(!s.gear[i]&&!pay(gear[i][1]))return
+ s.gear[i]=true
+ const previous=s.layout.indexOf(i)
+ if(i&&previous>=0)s.layout[previous]=s.layout[slot]
+ s.layout[slot]=i;render()
+}
+function switchPanel(n){panel=n;render(0)}
+function home(){
+
+ const tabs=['Workshop','Build','Crew','Cars'].map((label,k)=>btn(label,'switchPanel('+k+')',panel===k?'chosen':'')).join('')
+ const intro=`<div class="row sub">${tabs}</div>`
+ if(panel===1)return intro+`<h2>Fit out your shop</h2><p>Choose a spot along the left wall, starting from the back corner. Move equipment for free. Bonuses apply to new jobs.</p><div class="row sub">${s.layout.map((i,k)=>btn('0'+(k+1),'slot='+k+';render()',slot===k?'chosen':'')).join('')}</div>
+ <div class="row wrap"><b>Lighting</b>${['Sunset','Mint','Violet'].map((a,j)=>btn(a,'s.theme='+j+';render()',s.theme===j?'active':'')).join('')}</div>
+ <div class=grid>${gear.map(([name,cost,desc],i)=>`<article class=card><svg viewBox="-90 -70 150 145" style="height:94px">${prop(i)}</svg><b>${name}</b><p>${desc}</p>${btn(s.layout[slot]===i?'Installed':!s.gear[i]?'Install • '+money(cost):i&&s.layout.includes(i)?'Swap spots':'Place here','install('+i+')','',s.layout[slot]===i)}</article>`).join('')}</div>`
+ if(panel===2)return intro+`<h2>Service crew</h2><p>Each bay starts with a rookie. Hire a faster specialist between jobs. One-time cost, no wages.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${s.finished[k]} JOBS</small><div class=row><h2>${team[s.staff[k]]}</h2><svg viewBox="-33 -62 62 70" style="width:70px">${mechanic(k,!!b)}</svg></div><p>${s.staff[k]*10}% less service time</p>${btn(s.staff[k]===3?'Master mechanic':b?'Finish job first':'Hire '+team[s.staff[k]+1]+' • '+money(750*(1+s.staff[k])),'train('+k+')','primary',!!b||s.staff[k]===3)}</article>`).join('')}</div>`+expansion()
+ if(panel===3)return intro+`<div class=row><h2>Collection</h2><small>${Object.keys(s.owned).length} / 6 OWNED</small></div><div class=grid>${Object.entries(s.owned).map(([i,c])=>`<article class=card>${car(+i,c)}${btn(cars[i][0]+(+i===s.selected?' • Active':''),'selectRide('+i+')',+i===s.selected?'active':'')}</article>`).join('')}</div>`+btn('Browse showroom','render(2)')
+ return intro+`<div class=row><div><small>CHICAGO • ${hp()} HP • ${s.wins} WINS</small><h1>${cars[s.selected][0]}</h1></div>${btn('Find work','render(1)','primary')}</div>
+ <p>Tap a car to tune or select it. Tap a lift to manage jobs.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card><small>BAY 0${k+1} • ${team[s.staff[k]].toUpperCase()}</small>${b?ticket(k):btn('Choose a job','bayOpen('+k+')')}</article>`).join('')}</div>
+ <div class=card><div class=row><b>Service streak</b><b class=gold>${count()%5} / 5</b></div><progress class=work max=5 value="${count()%5}"></progress><p>Earn $500 every five jobs. Current reputation bonus +${Math.min(20,Math.floor(count()/5)*2)}%.</p><small>${count()} JOBS DONE • ${100-s.xp%100} XP TO LEVEL ${level()+1}</small></div>`
+}
+const ticket=k=>{const b=s.bays[k];return `<b>${clients[b.client]} • ${cars[b.car][0]}</b><p>${jobs[b.id][0]} · ${money(b.fee)}</p><div id="bay${k}"></div>${b.helped?'':btn('Help with repair','assist('+k+')','help')}`}
+const expansion=()=>s.bays.length<3?btn('Open bay 0'+(s.bays.length+1)+' • '+money(s.bays.length*2000),'expand()'):''
+function board(){
+ return `<h2>Service desk</h2><p>Choose one customer per bay. Jobs continue offline.</p><div class=grid>${s.bays.map((b,k)=>`<article class=card id="shopBay${k}"><small>BAY 0${k+1} • ${team[s.staff[k]].toUpperCase()}</small>${b?car(b.car)+ticket(k):jobs.map(([name,,moneyBase,xp],j)=>{let q=quote(k,j);return btn(`<div class=row><b>${name}</b><span class=gold>${money(q.fee)}</span></div><div class=row><small>${clients[q.client]} · ${cars[q.car][0]}</small><small>${q.duration}s · ${xp} XP</small></div>`,'startJob('+k+','+j+')')}).join('')}</article>`).join('')}</div>`+expansion()
+}
+function tick(){
+ let ready=false
+ s.bays.forEach((b,k)=>{
+ if(!b)return
+ let left=Math.ceil((b.end-Date.now())/1000),el=$('#bay'+k)
+ if(left<=0)ready=true
+ if(el&&el.nextElementSibling?.classList.contains('help'))el.nextElementSibling.hidden=left<=0
+ if(el&&(!el.firstChild||left>0||el.querySelector('.work')))el.innerHTML=left>0?'<progress class=work max="'+b.duration+'" value="'+(b.duration-left)+'"></progress>'+btn(left+'s remaining','','',true):btn('Collect '+money(b.fee),'claim('+k+')','primary')
+ })
+ if(tab===0){
+ const done=s.bays.map(b=>b&&b.end<=Date.now()?1:0).join('')
+ if($('#scene').dataset.done!==done){$('#scene').dataset.done=done;$('#scene').innerHTML=workshop()}
+ const action=$('main>.row>.primary')
+ if(panel===0&&action)action.textContent=ready?'Collect pay':s.bays.every(Boolean)?'View jobs':'Find work'
+ }
+ $('nav button:nth-child(2)').textContent=ready?'Jobs ●':s.bays.some(Boolean)?'Jobs '+Math.ceil((Math.min(...s.bays.filter(Boolean).map(b=>b.end))-Date.now())/1000)+'s':'Jobs'
+}
+setInterval(tick,500)
 function render(n=tab){
 if(tab!==n||n===0)window.scrollTo(0,0)
 
-tab=n;save();hud()
-$('#scene').innerHTML=[0,3].includes(n)?garage():''
+if(tab!==n)panel=0;tab=n;migrate();save();hud()
+$('#scene').innerHTML=n===0?workshop():n===3?garage():''
 $('nav').innerHTML=['Garage','Jobs','Shop','Tuning','Race'].map((a,i)=>btn(a,'render('+i+')',i===n?'active':'',racing)).join('')
 let c=current(),i=s.selected
-$('main').innerHTML=[()=>`<div class=row><div><small>CHICAGO • ${hp()} HP • ${s.wins} WINS</small><h1>${cars[i][0]}</h1></div>${btn(s.bays.some(b=>b&&b.end<=Date.now())?'Collect pay':s.bays.some(Boolean)?'View jobs':'Start a job','render(1)','primary')}</div>
-<p style="margin:8px 0 18px">${100-s.xp%100} XP to level ${level()+1} · $250 level bonus</p><div class=row><h2>My collection</h2><small>${Object.keys(s.owned).length} / 6 CARS</small></div><div class=grid>${Object.entries(s.owned).map(([k,v])=>`<div class=card>${car(+k,v)}${btn(cars[k][0]+(+k===i?' • Active':''),'s.selected='+k+';render()',+k===i?'active':'')}</div>`).join('')}<div class=card><h2>Next ride</h2><p>Work service jobs and win races to fill your garage.</p>${btn('Browse cars →','render(2)')}</div></div><div class="row wrap"><b>Garage lighting</b>${['Sunset','Mint','Violet'].map((a,j)=>btn(a,'s.theme='+j+';render()',s.theme===j?'active':'')).join('')}</div>`,
-()=>`<h2>Service bays</h2><p>Customer jobs keep running while you race or close the game.</p><div class=grid>${s.bays.map((b,k)=>`<div class=card><small>BAY 0${k+1}</small>${b?`<h2>${jobs[b.id][0]}</h2>${car((b.id+k+1)%6)}<div id="bay${k}"></div>`:jobs.map(([name,time,reward,xp],j)=>btn(name+' • '+time+'s<br>+'+money(reward)+' / '+xp+' XP','startJob('+k+','+j+')',j?'':'primary')).join('')}</div>`).join('')}</div>${s.bays.length<3?btn('Add service bay • '+money(s.bays.length*2000),'if(pay(s.bays.length*2000)){s.bays.push(null);render()}'):''}`,
+$('main').innerHTML=[home,board,
 ()=>`<h2>Showroom</h2><div class=grid>${cars.map(([name,h,cost],j)=>`<div class=card><small>${h} HP STOCK</small><h2>${name}</h2>${car(j,s.owned[j])}${btn(s.owned[j]?'Owned • Select':'Buy • '+money(cost),'buy('+j+')',s.owned[j]?'':'primary')}</div>`).join('')}</div>`,
 ()=>`<h2>${cars[i][0]} • ${hp()} HP</h2><div class=grid><div class=card><b>Paint booth</b><div class="row wrap">${['#f55a31','#c4c5c9','#60ded9','#ffbe35','#6575eb','#ec5183','#434653','#faf8ed'].map(p=>`<button aria-label="Paint ${p}" class=swatch style="background:${p};outline:${c.paint===p?'3px solid white':'none'}" onclick="current().paint='${p}';render()"></button>`).join('')}</div>${btn('Wheels • '+['Alloy','Bronze','Graphite'][c.rim],'current().rim=(current().rim+1)%3;render()')}${btn(c.stripe?'Remove side stripe':'Add side stripe','current().stripe^=1;render()')}</div><div class=card><b>Performance • Stage ${c.power}/5</b><p>Each stage adds 24 HP. Stage 3 also fits a rear wing.</p>${btn(c.power===5?'Fully tuned':'Upgrade • '+money(500*(1+c.power)),'if(pay(500*(1+current().power))){current().power++;render()}','primary',c.power===5)}</div></div>`,
 circuit][n]()
 tick()
 }
 function buy(i){if(!s.owned[i]){if(!pay(cars[i][2]))return;s.owned[i]=fresh(i)}s.selected=i;render(0)}
-function startJob(k,id){if(!s.bays[k])s.bays[k]={id,end:Date.now()+jobs[id][1]*1000};render()}
 function earn(amount,xp){
  const before=level()
  s.cash+=amount;s.xp+=xp
  if(level()>before){s.cash+=250;toast('Level '+level()+' • +$250 bonus');return true}
  return false
 }
-function claim(k){let b=s.bays[k];if(!b||Date.now()<b.end)return;let [,,reward,xp]=jobs[b.id];const leveled=earn(reward,xp);s.bays[k]=null;render();if(!leveled)toast('+'+money(reward)+' • +'+xp+' XP')}
-function tick(){let ready=false;s.bays.forEach((b,k)=>{if(!b)return;let left=Math.ceil((b.end-Date.now())/1000),el=$('#bay'+k);if(left<=0)ready=true;if(el&&(!el.firstChild||left>0||el.querySelector('.work')))el.innerHTML=left>0?'<progress class=work max="'+jobs[b.id][1]+'" value="'+(jobs[b.id][1]-left)+'"></progress>'+btn(left+'s remaining • '+money(jobs[b.id][2]),'', '',true):btn('Collect '+money(jobs[b.id][2]),'claim('+k+')','primary')});if(tab===0&&ready)$('main .primary').textContent='Collect pay';$('nav button:nth-child(2)').textContent=ready?'Jobs ●':s.bays.some(Boolean)?'Jobs '+Math.ceil((Math.min(...s.bays.filter(Boolean).map(b=>b.end))-Date.now())/1000)+'s':'Jobs'}
-setInterval(tick,500)
 const rival=[1,2,4,5],names=['Pier 9','The Loop','Skyway','Midnight Cup']
 const target=j=>[7.55,6.75,5.65,4.40][j],ideal=()=>8.5-hp()/100
 function records(){
